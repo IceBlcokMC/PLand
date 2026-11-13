@@ -333,81 +333,100 @@ decltype(Modules::kScriptEvent) Modules::kScriptEvent = //
 
 // impl @pland -------------------------------------------------------------------
 
+namespace {
+
+template <typename T>
+concept IsCancellableEvent = requires(T& self) {
+    { self.isCancelled() } -> std::convertible_to<bool>;
+    self.setCancelled(true);
+    self.cancel();
+};
+template <typename T>
+concept HasLandEventMixin = requires(T& self) {
+    { self.land() } -> std::convertible_to<std::shared_ptr<Land>>;
+};
+
+static_assert(IsCancellableEvent<channel::ScriptEvent>);
+static_assert(land::reflect::getTypeTemplateInnerLeafName<channel::ScriptEvent>() == "ScriptEvent");
+
+template <std::derived_from<ll::event::Event> T>
+auto defEventClass() {
+    constexpr auto className = land::reflect::getTypeTemplateInnerLeafName<T>();
+
+    auto def = jspp::binding::defClass<T>(className);
+
+    def.template inherit<ll::event::Event>(Modules::kScriptEvent);
+
+    // ll::event::Cancellable<T>
+    if constexpr (IsCancellableEvent<T>) {
+        def.prop_readonly("isCancelled", &T::isCancelled);
+        def.method("setCancelled", &T::setCancelled);
+        def.method("cancel", &T::cancel);
+    }
+    // LandEventMixin<T>
+    if constexpr (HasLandEventMixin<T>) {
+        def.prop_readonly("land", &T::land);
+    }
+    return def;
+}
+
+} // namespace
+
+// script
+
 decltype(Modules::kScriptToScriptEvent) Modules::kScriptToScriptEvent = //
-    jspp::binding::defClass<channel::ScriptEvent>("ScriptEvent")
-        .inherit<ll::event::Event>(kScriptEvent)
+    defEventClass<channel::ScriptEvent>()
         .ctor(channel::ScriptEvent::ctor)
         .prop_readonly("pluginName", &channel::ScriptEvent::pluginName)
         .prop_readonly("type", &channel::ScriptEvent::type)
         .prop_readonly("data", &channel::ScriptEvent::data)
         .method("updateData", &channel::ScriptEvent::updateData)
-
-        .prop_readonly("isCancelled", &channel::ScriptEvent::isCancelled)
-        .method("setCancelled", &channel::ScriptEvent::setCancelled)
-        .method("cancel", &channel::ScriptEvent::cancel)
         .build();
+
+// domain
 
 decltype(Modules::kScriptConfigReloadEvent) Modules::kScriptConfigReloadEvent = //
-    jspp::binding::defClass<event::ConfigReloadEvent>("ConfigReloadEvent")
-        .ctor(nullptr)
-        .inherit<ll::event::Event>(kScriptEvent)
-        .build();
+    defEventClass<event::ConfigReloadEvent>().ctor(nullptr).build();
 
 decltype(Modules::kScriptLandRecycleEvent) Modules::kScriptLandRecycleEvent = //
-    jspp::binding::defClass<event::LandRecycleEvent>("LandRecycleEvent")
+    defEventClass<event::LandRecycleEvent>()
         .ctor(nullptr)
-        .inherit<ll::event::Event>(kScriptEvent)
-        .prop_readonly("land", &event::LandRecycleEvent::land)
         .prop_readonly("reason", &event::LandRecycleEvent::reason)
         .build();
 
 decltype(Modules::kScriptLandResizedEvent) Modules::kScriptLandResizedEvent = //
-    jspp::binding::defClass<event::LandResizedEvent>("LandResizedEvent")
+    defEventClass<event::LandResizedEvent>()
         .ctor(nullptr)
-        .inherit<ll::event::Event>(kScriptEvent)
-        .prop_readonly("land", &event::LandResizedEvent::land)
         .prop_readonly("newRange", &event::LandResizedEvent::newRange)
         .build();
 
 decltype(Modules::kScriptLandStateChangedEvent) Modules::kScriptLandStateChangedEvent = //
-    jspp::binding::defClass<event::LandStateChangedEvent>("LandStateChangedEvent")
+    defEventClass<event::LandStateChangedEvent>()
         .ctor(nullptr)
-        .inherit<ll::event::Event>(kScriptEvent)
-        .prop_readonly("land", &event::LandStateChangedEvent::land)
         .prop_readonly("oldState", &event::LandStateChangedEvent::oldState)
         .prop_readonly("newState", &event::LandStateChangedEvent::newState)
         .build();
 
 decltype(Modules::kScriptMemberChangedEvent) Modules::kScriptMemberChangedEvent = //
-    jspp::binding::defClass<event::MemberChangedEvent>("MemberChangedEvent")
+    defEventClass<event::MemberChangedEvent>()
         .ctor(nullptr)
-        .inherit<ll::event::Event>(kScriptEvent)
-        .prop_readonly("land", &event::MemberChangedEvent::land)
         .prop_readonly("target", &event::MemberChangedEvent::target)
         .prop_readonly("isAdd", &event::MemberChangedEvent::isAdd)
         .build();
 
 decltype(Modules::kScriptMembersClearedEvent) Modules::kScriptMembersClearedEvent = //
-    jspp::binding::defClass<event::MembersClearedEvent>("MembersClearedEvent")
-        .ctor(nullptr)
-        .inherit<ll::event::Event>(kScriptEvent)
-        .prop_readonly("land", &event::MembersClearedEvent::land)
-        .build();
+    defEventClass<event::MembersClearedEvent>().ctor(nullptr).build();
 
 decltype(Modules::kScriptOwnerChangedEvent) Modules::kScriptOwnerChangedEvent = //
-    jspp::binding::defClass<event::OwnerChangedEvent>("OwnerChangedEvent")
+    defEventClass<event::OwnerChangedEvent>()
         .ctor(nullptr)
-        .inherit<ll::event::Event>(kScriptEvent)
-        .prop_readonly("land", &event::OwnerChangedEvent::land)
         .prop_readonly("oldOwner", &event::OwnerChangedEvent::oldOwner)
         .prop_readonly("newOwner", &event::OwnerChangedEvent::newOwner)
         .build();
 
 decltype(Modules::kScriptLandOwnershipChangedEvent) Modules::kScriptLandOwnershipChangedEvent = //
-    jspp::binding::defClass<event::LandOwnershipChangedEvent>("LandOwnershipChangedEvent")
+    defEventClass<event::LandOwnershipChangedEvent>()
         .ctor(nullptr)
-        .inherit<ll::event::Event>(kScriptEvent)
-        .prop_readonly("land", &event::LandOwnershipChangedEvent::land)
         .prop_readonly("oldKind", &event::LandOwnershipChangedEvent::oldKind)
         .prop_readonly("newKind", &event::LandOwnershipChangedEvent::newKind)
         .build();
