@@ -24,6 +24,16 @@
 #include "pland/events/domain/OwnerChangedEvent.h"
 #include "pland/events/economy/LandRefundFailedEvent.h"
 #include "pland/events/player/PlayerApplyLandRangeChangeEvent.h"
+#include "pland/events/player/PlayerBuyLandEvent.h"
+#include "pland/events/player/PlayerChangeLandMemberEvent.h"
+#include "pland/events/player/PlayerChangeLandNameEvent.h"
+#include "pland/events/player/PlayerDeleteLandEvent.h"
+#include "pland/events/player/PlayerLeaseLandEvent.h"
+#include "pland/events/player/PlayerMoveEvent.h"
+#include "pland/events/player/PlayerRenewLandEvent.h"
+#include "pland/events/player/PlayerRequestChangeLandRangeEvent.h"
+#include "pland/events/player/PlayerRequestCreateLandEvent.h"
+#include "pland/events/player/PlayerTransferLandEvent.h"
 
 
 namespace land::scripting {
@@ -200,7 +210,24 @@ using ListenableEvent = std::tuple<
     event::LandOwnershipChangedEvent,
     event::LandRefundFailedEvent,
     event::PlayerApplyLandRangeChangeBeforeEvent,
-    event::PlayerApplyLandRangeChangeAfterEvent>;
+    event::PlayerApplyLandRangeChangeAfterEvent,
+    event::PlayerBuyLandBeforeEvent,
+    event::PlayerBuyLandAfterEvent,
+    event::PlayerChangeLandMemberBeforeEvent,
+    event::PlayerChangeLandMemberAfterEvent,
+    event::PlayerChangeLandNameBeforeEvent,
+    event::PlayerChangeLandNameAfterEvent,
+    event::PlayerDeleteLandBeforeEvent,
+    event::PlayerDeleteLandAfterEvent,
+    event::PlayerLeaseLandEvent,
+    event::PlayerEnterLandEvent,
+    event::PlayerLeaveLandEvent,
+    event::PlayerRenewLandEvent,
+    event::PlayerRequestChangeLandRangeBeforeEvent,
+    event::PlayerRequestChangeLandRangeAfterEvent,
+    event::PlayerRequestCreateLandEvent,
+    event::PlayerTransferLandBeforeEvent,
+    event::PlayerTransferLandAfterEvent>;
 
 struct ScriptEventBusImpl {
     ScriptEventBusImpl() = delete;
@@ -373,6 +400,10 @@ auto defEventClass() {
     if constexpr (HasLandEventMixin<T>) {
         def.prop_readonly("land", &T::land);
     }
+    // ll::event::PlayerEvent
+    if constexpr (std::derived_from<T, ll::event::PlayerEvent>) {
+        def.prop_readonly("player", &ll::event::PlayerEvent::self);
+    }
     return def;
 }
 
@@ -457,7 +488,6 @@ namespace {
 template <std::derived_from<event::IPlayerApplyLandRangeChangeEvent> T>
 auto defPlayerApplyLandRangeChangeEventClass() {
     return defEventClass<T>()
-        .prop_readonly("player", &ll::event::PlayerEvent::self)
         .prop_readonly(
             "newRange",
             &event::IPlayerApplyLandRangeChangeEvent::newRange,
@@ -474,6 +504,113 @@ decltype(Modules::kScriptPlayerApplyLandRangeChangeBeforeEvent)
 
 decltype(Modules::kScriptPlayerApplyLandRangeChangeAfterEvent) Modules::kScriptPlayerApplyLandRangeChangeAfterEvent = //
     defPlayerApplyLandRangeChangeEventClass<event::PlayerApplyLandRangeChangeAfterEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerBuyLandBeforeEvent) Modules::kScriptPlayerBuyLandBeforeEvent = //
+    defEventClass<event::PlayerBuyLandBeforeEvent>()
+        .ctor(nullptr)
+        .prop_readonly("landType", &event::PlayerBuyLandBeforeEvent::landType)
+        // payMoney 为可变引用，允许监听方在结算前修改应付金额
+        .prop(
+            "payMoney",
+            [](event::PlayerBuyLandBeforeEvent& self) -> int64_t& { return self.payMoney(); },
+            [](event::PlayerBuyLandBeforeEvent& self, int64_t value) { self.payMoney() = value; }
+        )
+        .build();
+
+decltype(Modules::kScriptPlayerBuyLandAfterEvent) Modules::kScriptPlayerBuyLandAfterEvent = //
+    defEventClass<event::PlayerBuyLandAfterEvent>()
+        .ctor(nullptr)
+        .prop_readonly("payMoney", &event::PlayerBuyLandAfterEvent::payMoney)
+        .build();
+
+decltype(Modules::kScriptPlayerChangeLandMemberBeforeEvent) Modules::kScriptPlayerChangeLandMemberBeforeEvent = //
+    defEventClass<event::PlayerChangeLandMemberBeforeEvent>()
+        .ctor(nullptr)
+        .prop_readonly("target", &event::IPlayerChangeLandMemberEvent::target)
+        .prop_readonly("isAdd", &event::IPlayerChangeLandMemberEvent::isAdd)
+        .build();
+
+decltype(Modules::kScriptPlayerChangeLandMemberAfterEvent) Modules::kScriptPlayerChangeLandMemberAfterEvent = //
+    defEventClass<event::PlayerChangeLandMemberAfterEvent>()
+        .ctor(nullptr)
+        .prop_readonly("target", &event::IPlayerChangeLandMemberEvent::target)
+        .prop_readonly("isAdd", &event::IPlayerChangeLandMemberEvent::isAdd)
+        .build();
+
+decltype(Modules::kScriptPlayerChangeLandNameBeforeEvent) Modules::kScriptPlayerChangeLandNameBeforeEvent = //
+    defEventClass<event::PlayerChangeLandNameBeforeEvent>()
+        .ctor(nullptr)
+        // newName 为可变引用，允许监听方在生效前修改新名称
+        .prop(
+            "newName",
+            [](event::PlayerChangeLandNameBeforeEvent& self) -> std::string& { return self.newName(); },
+            [](event::PlayerChangeLandNameBeforeEvent& self, std::string value) { self.newName() = std::move(value); }
+        )
+        .build();
+
+decltype(Modules::kScriptPlayerChangeLandNameAfterEvent) Modules::kScriptPlayerChangeLandNameAfterEvent = //
+    defEventClass<event::PlayerChangeLandNameAfterEvent>()
+        .ctor(nullptr)
+        .prop_readonly("newName", &event::IPlayerChangeLandNameEvent::newName)
+        .build();
+
+decltype(Modules::kScriptPlayerDeleteLandBeforeEvent) Modules::kScriptPlayerDeleteLandBeforeEvent = //
+    defEventClass<event::PlayerDeleteLandBeforeEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerDeleteLandAfterEvent) Modules::kScriptPlayerDeleteLandAfterEvent = //
+    defEventClass<event::PlayerDeleteLandAfterEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerLeaseLandEvent) Modules::kScriptPlayerLeaseLandEvent = //
+    defEventClass<event::PlayerLeaseLandEvent>()
+        .ctor(nullptr)
+        .prop_readonly("payMoney", &event::PlayerLeaseLandEvent::payMoney)
+        .prop_readonly("days", &event::PlayerLeaseLandEvent::days)
+        .build();
+
+decltype(Modules::kScriptPlayerEnterLandEvent) Modules::kScriptPlayerEnterLandEvent = //
+    defEventClass<event::PlayerEnterLandEvent>()
+        .ctor(nullptr)
+        .prop_readonly("landId", &event::IPlayerMoveEvent::landId)
+        .build();
+
+decltype(Modules::kScriptPlayerLeaveLandEvent) Modules::kScriptPlayerLeaveLandEvent = //
+    defEventClass<event::PlayerLeaveLandEvent>()
+        .ctor(nullptr)
+        .prop_readonly("landId", &event::IPlayerMoveEvent::landId)
+        .build();
+
+decltype(Modules::kScriptPlayerRenewLandEvent) Modules::kScriptPlayerRenewLandEvent = //
+    defEventClass<event::PlayerRenewLandEvent>()
+        .ctor(nullptr)
+        .prop_readonly("payMoney", &event::PlayerRenewLandEvent::payMoney)
+        .prop_readonly("days", &event::PlayerRenewLandEvent::days)
+        .build();
+
+decltype(Modules::kScriptPlayerRequestChangeLandRangeBeforeEvent)
+    Modules::kScriptPlayerRequestChangeLandRangeBeforeEvent = //
+    defEventClass<event::PlayerRequestChangeLandRangeBeforeEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerRequestChangeLandRangeAfterEvent)
+    Modules::kScriptPlayerRequestChangeLandRangeAfterEvent = //
+    defEventClass<event::PlayerRequestChangeLandRangeAfterEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerRequestCreateLandEvent) Modules::kScriptPlayerRequestCreateLandEvent = //
+    defEventClass<event::PlayerRequestCreateLandEvent>()
+        .ctor(nullptr)
+        .prop_readonly("type", &event::PlayerRequestCreateLandEvent::type)
+        .build();
+
+decltype(Modules::kScriptPlayerTransferLandBeforeEvent) Modules::kScriptPlayerTransferLandBeforeEvent = //
+    defEventClass<event::PlayerTransferLandBeforeEvent>()
+        .ctor(nullptr)
+        .prop_readonly("newOwner", &event::IPlayerTransferLandEvent::newOwner)
+        .build();
+
+decltype(Modules::kScriptPlayerTransferLandAfterEvent) Modules::kScriptPlayerTransferLandAfterEvent = //
+    defEventClass<event::PlayerTransferLandAfterEvent>()
+        .ctor(nullptr)
+        .prop_readonly("newOwner", &event::IPlayerTransferLandEvent::newOwner)
+        .build();
 
 
 } // namespace land::scripting

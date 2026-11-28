@@ -31,6 +31,23 @@ jspp::ModuleMeta const& Modules::getPLandModule() {
                                     .export_class(kScriptLandRefundFailedEvent)
                                     .export_class(kScriptPlayerApplyLandRangeChangeBeforeEvent)
                                     .export_class(kScriptPlayerApplyLandRangeChangeAfterEvent)
+                                    .export_class(kScriptPlayerBuyLandBeforeEvent)
+                                    .export_class(kScriptPlayerBuyLandAfterEvent)
+                                    .export_class(kScriptPlayerChangeLandMemberBeforeEvent)
+                                    .export_class(kScriptPlayerChangeLandMemberAfterEvent)
+                                    .export_class(kScriptPlayerChangeLandNameBeforeEvent)
+                                    .export_class(kScriptPlayerChangeLandNameAfterEvent)
+                                    .export_class(kScriptPlayerDeleteLandBeforeEvent)
+                                    .export_class(kScriptPlayerDeleteLandAfterEvent)
+                                    .export_class(kScriptPlayerLeaseLandEvent)
+                                    .export_class(kScriptPlayerEnterLandEvent)
+                                    .export_class(kScriptPlayerLeaveLandEvent)
+                                    .export_class(kScriptPlayerRenewLandEvent)
+                                    .export_class(kScriptPlayerRequestChangeLandRangeBeforeEvent)
+                                    .export_class(kScriptPlayerRequestChangeLandRangeAfterEvent)
+                                    .export_class(kScriptPlayerRequestCreateLandEvent)
+                                    .export_class(kScriptPlayerTransferLandBeforeEvent)
+                                    .export_class(kScriptPlayerTransferLandAfterEvent)
                                     .build();
     return m;
 }

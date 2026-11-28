@@ -67,8 +67,25 @@ struct Modules {
     static jspp::ClassMeta const kScriptToScriptEvent;             // impl in ScriptEventImpl.cc
     static jspp::ClassMeta const kScriptLandRefundFailedEvent;     // impl in ScriptEventImpl.cc
 
-    static jspp::ClassMeta const kScriptPlayerApplyLandRangeChangeBeforeEvent; // impl in ScriptEventImpl.cc
-    static jspp::ClassMeta const kScriptPlayerApplyLandRangeChangeAfterEvent;  // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerApplyLandRangeChangeBeforeEvent;   // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerApplyLandRangeChangeAfterEvent;    // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerBuyLandBeforeEvent;                // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerBuyLandAfterEvent;                 // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerChangeLandMemberBeforeEvent;       // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerChangeLandMemberAfterEvent;        // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerChangeLandNameBeforeEvent;         // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerChangeLandNameAfterEvent;          // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerDeleteLandBeforeEvent;             // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerDeleteLandAfterEvent;              // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerLeaseLandEvent;                    // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerEnterLandEvent;                    // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerLeaveLandEvent;                    // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerRenewLandEvent;                    // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerRequestChangeLandRangeBeforeEvent; // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerRequestChangeLandRangeAfterEvent;  // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerRequestCreateLandEvent;            // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerTransferLandBeforeEvent;           // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerTransferLandAfterEvent;            // impl in ScriptEventImpl.cc
 };
 
 

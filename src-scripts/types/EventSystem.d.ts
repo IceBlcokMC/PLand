@@ -63,6 +63,23 @@ declare module "@pland" {
         ["LandRefundFailedEvent"]: LandRefundFailedEvent;
         ["PlayerApplyLandRangeChangeBeforeEvent"]: PlayerApplyLandRangeChangeBeforeEvent;
         ["PlayerApplyLandRangeChangeAfterEvent"]: PlayerApplyLandRangeChangeAfterEvent;
+        ["PlayerBuyLandBeforeEvent"]: PlayerBuyLandBeforeEvent;
+        ["PlayerBuyLandAfterEvent"]: PlayerBuyLandAfterEvent;
+        ["PlayerChangeLandMemberBeforeEvent"]: PlayerChangeLandMemberBeforeEvent;
+        ["PlayerChangeLandMemberAfterEvent"]: PlayerChangeLandMemberAfterEvent;
+        ["PlayerChangeLandNameBeforeEvent"]: PlayerChangeLandNameBeforeEvent;
+        ["PlayerChangeLandNameAfterEvent"]: PlayerChangeLandNameAfterEvent;
+        ["PlayerDeleteLandBeforeEvent"]: PlayerDeleteLandBeforeEvent;
+        ["PlayerDeleteLandAfterEvent"]: PlayerDeleteLandAfterEvent;
+        ["PlayerLeaseLandEvent"]: PlayerLeaseLandEvent;
+        ["PlayerEnterLandEvent"]: PlayerEnterLandEvent;
+        ["PlayerLeaveLandEvent"]: PlayerLeaveLandEvent;
+        ["PlayerRenewLandEvent"]: PlayerRenewLandEvent;
+        ["PlayerRequestChangeLandRangeBeforeEvent"]: PlayerRequestChangeLandRangeBeforeEvent;
+        ["PlayerRequestChangeLandRangeAfterEvent"]: PlayerRequestChangeLandRangeAfterEvent;
+        ["PlayerRequestCreateLandEvent"]: PlayerRequestCreateLandEvent;
+        ["PlayerTransferLandBeforeEvent"]: PlayerTransferLandBeforeEvent;
+        ["PlayerTransferLandAfterEvent"]: PlayerTransferLandAfterEvent;
     };
 
     /**
@@ -250,5 +267,270 @@ declare module "@pland" {
 
         /** 本次范围调整的结算信息 */
         readonly resizeSettlement: LandResizeSettlement;
+    }
+
+    /**
+     * 玩家购买领地事件(结算前)
+     * @note 此事件可取消，取消后将中止本次购买
+     */
+    export class PlayerBuyLandBeforeEvent extends Event implements CancellableMixin {
+        private constructor();
+
+        readonly isCancelled: boolean;
+
+        setCancelled(cancelled: boolean): void;
+
+        cancel(): void;
+
+        readonly player: Player;
+
+        readonly landType: LandType;
+
+        /** 应付金额(修改后以新金额结算) */
+        payMoney: bigint;
+    }
+
+    /**
+     * 玩家购买领地事件(结算后)
+     */
+    export class PlayerBuyLandAfterEvent extends Event implements LandEventMixin {
+        private constructor();
+
+        readonly land: Land;
+
+        readonly player: Player;
+
+        readonly payMoney: bigint;
+    }
+
+    /**
+     * 玩家修改领地成员事件(生效前)
+     * @note 此事件可取消，取消后将中止本次修改
+     */
+    export class PlayerChangeLandMemberBeforeEvent extends Event implements LandEventMixin, CancellableMixin {
+        private constructor();
+
+        readonly isCancelled: boolean;
+
+        setCancelled(cancelled: boolean): void;
+
+        cancel(): void;
+
+        readonly land: Land;
+
+        readonly player: Player;
+
+        /** 被操作的成员 */
+        readonly target: UUID;
+
+        /** true 为添加，false 为移除 */
+        readonly isAdd: boolean;
+    }
+
+    /**
+     * 玩家修改领地成员事件(生效后)
+     */
+    export class PlayerChangeLandMemberAfterEvent extends Event implements LandEventMixin {
+        private constructor();
+
+        readonly land: Land;
+
+        readonly player: Player;
+
+        readonly target: UUID;
+
+        /** true 为添加，false 为移除 */
+        readonly isAdd: boolean;
+    }
+
+    /**
+     * 玩家修改领地名称事件(生效前)
+     * @note 此事件可取消，取消后将中止本次修改
+     */
+    export class PlayerChangeLandNameBeforeEvent extends Event implements LandEventMixin, CancellableMixin {
+        private constructor();
+
+        readonly isCancelled: boolean;
+
+        setCancelled(cancelled: boolean): void;
+
+        cancel(): void;
+
+        readonly land: Land;
+
+        readonly player: Player;
+
+        /** 新名称(修改后以新名称生效) */
+        newName: string;
+    }
+
+    /**
+     * 玩家修改领地名称事件(生效后)
+     */
+    export class PlayerChangeLandNameAfterEvent extends Event implements LandEventMixin {
+        private constructor();
+
+        readonly land: Land;
+
+        readonly player: Player;
+
+        readonly newName: string;
+    }
+
+    /**
+     * 玩家删除领地事件(删除前)
+     * @note 此事件可取消，取消后将中止本次删除
+     */
+    export class PlayerDeleteLandBeforeEvent extends Event implements LandEventMixin, CancellableMixin {
+        private constructor();
+
+        readonly isCancelled: boolean;
+
+        setCancelled(cancelled: boolean): void;
+
+        cancel(): void;
+
+        readonly land: Land;
+
+        readonly player: Player;
+    }
+
+    /**
+     * 玩家删除领地事件(删除后)
+     */
+    export class PlayerDeleteLandAfterEvent extends Event implements LandEventMixin {
+        private constructor();
+
+        readonly land: Land;
+
+        readonly player: Player;
+    }
+
+    /**
+     * 玩家租赁领地事件
+     */
+    export class PlayerLeaseLandEvent extends Event implements LandEventMixin {
+        private constructor();
+
+        readonly land: Land;
+
+        readonly player: Player;
+
+        readonly payMoney: bigint;
+
+        /** 租赁天数 */
+        readonly days: number;
+    }
+
+    /**
+     * 玩家进入领地事件
+     */
+    export class PlayerEnterLandEvent extends Event {
+        private constructor();
+
+        readonly player: Player;
+
+        readonly landId: LandID;
+    }
+
+    /**
+     * 玩家离开领地事件
+     */
+    export class PlayerLeaveLandEvent extends Event {
+        private constructor();
+
+        readonly player: Player;
+
+        readonly landId: LandID;
+    }
+
+    /**
+     * 玩家续租领地事件
+     */
+    export class PlayerRenewLandEvent extends Event implements LandEventMixin {
+        private constructor();
+
+        readonly land: Land;
+
+        readonly player: Player;
+
+        readonly payMoney: bigint;
+
+        /** 本次续租的天数 */
+        readonly days: number;
+    }
+
+    /**
+     * 玩家请求调整领地范围事件(结算前)
+     * @note 此事件可取消，取消后将中止本次请求
+     */
+    export class PlayerRequestChangeLandRangeBeforeEvent extends Event implements LandEventMixin, CancellableMixin {
+        private constructor();
+
+        readonly isCancelled: boolean;
+
+        setCancelled(cancelled: boolean): void;
+
+        cancel(): void;
+
+        readonly land: Land;
+
+        readonly player: Player;
+    }
+
+    /**
+     * 玩家请求调整领地范围事件(结算后)
+     */
+    export class PlayerRequestChangeLandRangeAfterEvent extends Event implements LandEventMixin {
+        private constructor();
+
+        readonly land: Land;
+
+        readonly player: Player;
+    }
+
+    /**
+     * 玩家请求创建领地事件
+     */
+    export class PlayerRequestCreateLandEvent extends Event {
+        private constructor();
+
+        readonly player: Player;
+
+        readonly type: LandType;
+    }
+
+    /**
+     * 玩家转让领地事件(生效前)
+     * @note 此事件可取消，取消后将中止本次转让
+     */
+    export class PlayerTransferLandBeforeEvent extends Event implements LandEventMixin, CancellableMixin {
+        private constructor();
+
+        readonly isCancelled: boolean;
+
+        setCancelled(cancelled: boolean): void;
+
+        cancel(): void;
+
+        readonly land: Land;
+
+        readonly player: Player;
+
+        /** 新领地主(空 UUID 表示将领地设为无主) */
+        readonly newOwner: UUID;
+    }
+
+    /**
+     * 玩家转让领地事件(生效后)
+     */
+    export class PlayerTransferLandAfterEvent extends Event implements LandEventMixin {
+        private constructor();
+
+        readonly land: Land;
+
+        readonly player: Player;
+
+        readonly newOwner: UUID;
     }
 }
