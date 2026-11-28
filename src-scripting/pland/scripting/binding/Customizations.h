@@ -11,6 +11,8 @@
 #include <mc/server/commands/CommandOrigin.h>
 #include <mc/world/actor/player/Player.h>
 
+#include "pland/land/LandResizeSettlement.h"
+
 #include <memory>
 #include <typeindex>
 #include <typeinfo>
@@ -203,6 +205,30 @@ struct TypeConverter<mce::Color> {
     static mce::Color toCpp(Local<Value> const& v) {
         auto str = v.asString().getValue();
         return mce::Color{str};
+    }
+};
+
+/// 领地范围调整结算信息 -> plain object { newTotalPrice, type, amount }
+template <>
+struct TypeConverter<land::LandResizeSettlement> {
+    static Local<Value> toJs(
+        land::LandResizeSettlement const& settlement,
+        ReturnValuePolicy /* policy */,
+        Local<Value> const& /* parent */
+    ) {
+        auto obj = Object::newObject();
+        obj.set(String::newString("newTotalPrice"), binding::toJs(settlement.newTotalPrice));
+        obj.set(String::newString("type"), binding::toJs(settlement.type));
+        obj.set(String::newString("amount"), binding::toJs(settlement.amount));
+        return obj;
+    }
+    static land::LandResizeSettlement toCpp(Local<Value> const& value) {
+        auto obj = value.asObject();
+        return {
+            .newTotalPrice = binding::toCpp<int64_t>(obj.get(String::newString("newTotalPrice"))),
+            .type = binding::toCpp<land::LandResizeSettlement::Type>(obj.get(String::newString("type"))),
+            .amount = binding::toCpp<int64_t>(obj.get(String::newString("amount"))),
+        };
     }
 };
 

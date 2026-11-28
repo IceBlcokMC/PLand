@@ -28,6 +28,9 @@ jspp::ModuleMeta const& Modules::getPLandModule() {
                                     .export_class(kScriptMembersClearedEvent)
                                     .export_class(kScriptOwnerChangedEvent)
                                     .export_class(kScriptToScriptEvent)
+                                    .export_class(kScriptLandRefundFailedEvent)
+                                    .export_class(kScriptPlayerApplyLandRangeChangeBeforeEvent)
+                                    .export_class(kScriptPlayerApplyLandRangeChangeAfterEvent)
                                     .build();
     return m;
 }

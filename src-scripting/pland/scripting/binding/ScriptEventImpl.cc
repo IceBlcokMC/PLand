@@ -6,6 +6,7 @@
 #include "ll/api/event/EventBus.h"
 #include <ll/api/Expected.h>
 #include <ll/api/event/Cancellable.h>
+#include <ll/api/event/player/PlayerEvent.h>
 #include <ll/api/mod/Mod.h>
 
 #include <fmt/format.h>
@@ -21,6 +22,8 @@
 #include "pland/events/domain/LandStateChangedEvent.h"
 #include "pland/events/domain/MemberChangedEvent.h"
 #include "pland/events/domain/OwnerChangedEvent.h"
+#include "pland/events/economy/LandRefundFailedEvent.h"
+#include "pland/events/player/PlayerApplyLandRangeChangeEvent.h"
 
 
 namespace land::scripting {
@@ -194,7 +197,10 @@ using ListenableEvent = std::tuple<
     event::MemberChangedEvent,
     event::MembersClearedEvent,
     event::OwnerChangedEvent,
-    event::LandOwnershipChangedEvent>;
+    event::LandOwnershipChangedEvent,
+    event::LandRefundFailedEvent,
+    event::PlayerApplyLandRangeChangeBeforeEvent,
+    event::PlayerApplyLandRangeChangeAfterEvent>;
 
 struct ScriptEventBusImpl {
     ScriptEventBusImpl() = delete;
@@ -397,7 +403,11 @@ decltype(Modules::kScriptLandRecycleEvent) Modules::kScriptLandRecycleEvent = //
 decltype(Modules::kScriptLandResizedEvent) Modules::kScriptLandResizedEvent = //
     defEventClass<event::LandResizedEvent>()
         .ctor(nullptr)
-        .prop_readonly("newRange", &event::LandResizedEvent::newRange)
+        .prop_readonly(
+            "newRange",
+            &event::LandResizedEvent::newRange,
+            jspp::binding::ReturnValuePolicy::kReferenceInternalPersistent
+        )
         .build();
 
 decltype(Modules::kScriptLandStateChangedEvent) Modules::kScriptLandStateChangedEvent = //
@@ -430,6 +440,40 @@ decltype(Modules::kScriptLandOwnershipChangedEvent) Modules::kScriptLandOwnershi
         .prop_readonly("oldKind", &event::LandOwnershipChangedEvent::oldKind)
         .prop_readonly("newKind", &event::LandOwnershipChangedEvent::newKind)
         .build();
+
+// economy
+
+decltype(Modules::kScriptLandRefundFailedEvent) Modules::kScriptLandRefundFailedEvent = //
+    defEventClass<event::LandRefundFailedEvent>()
+        .ctor<std::shared_ptr<Land>, mce::UUID, int64_t>()
+        .prop_readonly("targetPlayer", &event::LandRefundFailedEvent::targetPlayer)
+        .prop_readonly("refundAmount", &event::LandRefundFailedEvent::refundAmount)
+        .build();
+
+// player
+
+namespace {
+
+template <std::derived_from<event::IPlayerApplyLandRangeChangeEvent> T>
+auto defPlayerApplyLandRangeChangeEventClass() {
+    return defEventClass<T>()
+        .prop_readonly("player", &ll::event::PlayerEvent::self)
+        .prop_readonly(
+            "newRange",
+            &event::IPlayerApplyLandRangeChangeEvent::newRange,
+            jspp::binding::ReturnValuePolicy::kReferenceInternalPersistent
+        )
+        .prop_readonly("resizeSettlement", &event::IPlayerApplyLandRangeChangeEvent::resizeSettlement);
+}
+
+} // namespace
+
+decltype(Modules::kScriptPlayerApplyLandRangeChangeBeforeEvent)
+    Modules::kScriptPlayerApplyLandRangeChangeBeforeEvent = //
+    defPlayerApplyLandRangeChangeEventClass<event::PlayerApplyLandRangeChangeBeforeEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerApplyLandRangeChangeAfterEvent) Modules::kScriptPlayerApplyLandRangeChangeAfterEvent = //
+    defPlayerApplyLandRangeChangeEventClass<event::PlayerApplyLandRangeChangeAfterEvent>().ctor(nullptr).build();
 
 
 } // namespace land::scripting

@@ -60,6 +60,9 @@ declare module "@pland" {
         ["MembersClearedEvent"]: MembersClearedEvent;
         ["OwnerChangedEvent"]: OwnerChangedEvent;
         ["LandOwnershipChangedEvent"]: LandOwnershipChangedEvent;
+        ["LandRefundFailedEvent"]: LandRefundFailedEvent;
+        ["PlayerApplyLandRangeChangeBeforeEvent"]: PlayerApplyLandRangeChangeBeforeEvent;
+        ["PlayerApplyLandRangeChangeAfterEvent"]: PlayerApplyLandRangeChangeAfterEvent;
     };
 
     /**
@@ -145,7 +148,7 @@ declare module "@pland" {
 
         readonly land: Land;
 
-        readonly target: Player;
+        readonly target: UUID;
         readonly isAdd: boolean;
     }
 
@@ -160,8 +163,8 @@ declare module "@pland" {
 
         readonly land: Land;
 
-        readonly oldOwner: Player;
-        readonly newOwner: Player;
+        readonly oldOwner: UUID;
+        readonly newOwner: UUID;
     }
 
     export class LandOwnershipChangedEvent extends Event implements LandEventMixin {
@@ -171,5 +174,81 @@ declare module "@pland" {
 
         readonly oldKind: LandOwnershipKind;
         readonly newKind: LandOwnershipKind;
+    }
+
+    export class LandRefundFailedEvent extends Event implements LandEventMixin {
+        constructor(land: Land, target: UUID, amount: bigint | number);
+
+        readonly land: Land;
+
+        readonly targetPlayer: UUID;
+
+        readonly refundAmount: bigint;
+    }
+
+    /**
+     * 领地范围调整结算信息(plain object，每次访问均生成新副本)
+     */
+    export interface LandResizeSettlement {
+        /** 新范围对应的总价 */
+        readonly newTotalPrice: bigint;
+
+        /** 结算类型 */
+        readonly type: LandResizeSettlementType;
+
+        /** 差额(始终为正) */
+        readonly amount: bigint;
+    }
+
+    /**
+     * 玩家申请调整领地范围事件(结算前)
+     * @note 此事件可取消，取消后将中止本次范围调整
+     */
+    export class PlayerApplyLandRangeChangeBeforeEvent
+        extends Event
+        implements LandEventMixin, CancellableMixin
+    {
+        private constructor();
+
+        readonly isCancelled: boolean;
+
+        setCancelled(cancelled: boolean): void;
+
+        cancel(): void;
+
+        readonly land: Land;
+
+        /** 发起此次范围调整的玩家 */
+        readonly player: Player;
+
+        /**
+         * 调整后的新范围
+         * @warning 此对象只读，不可修改
+         */
+        readonly newRange: LandAABBView;
+
+        /** 本次范围调整的结算信息 */
+        readonly resizeSettlement: LandResizeSettlement;
+    }
+
+    /**
+     * 玩家申请调整领地范围事件(结算后)
+     */
+    export class PlayerApplyLandRangeChangeAfterEvent extends Event implements LandEventMixin {
+        private constructor();
+
+        readonly land: Land;
+
+        /** 发起此次范围调整的玩家 */
+        readonly player: Player;
+
+        /**
+         * 调整后的新范围
+         * @warning 此对象只读，不可修改
+         */
+        readonly newRange: LandAABBView;
+
+        /** 本次范围调整的结算信息 */
+        readonly resizeSettlement: LandResizeSettlement;
     }
 }

@@ -64,7 +64,11 @@ struct Modules {
     static jspp::ClassMeta const kScriptMembersClearedEvent;       // impl in ScriptEventImpl.cc
     static jspp::ClassMeta const kScriptOwnerChangedEvent;         // impl in ScriptEventImpl.cc
     static jspp::ClassMeta const kScriptLandOwnershipChangedEvent; // impl in ScriptEventImpl.cc
-    static jspp::ClassMeta const kScriptToScriptEvent;              // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptToScriptEvent;             // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptLandRefundFailedEvent;     // impl in ScriptEventImpl.cc
+
+    static jspp::ClassMeta const kScriptPlayerApplyLandRangeChangeBeforeEvent; // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerApplyLandRangeChangeAfterEvent;  // impl in ScriptEventImpl.cc
 };
 
 

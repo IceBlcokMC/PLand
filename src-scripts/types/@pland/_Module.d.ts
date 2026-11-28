@@ -45,4 +45,10 @@ declare module "@pland" {
         Inactivity = 1, // 闲置
         ForceRecycle = 2, // 强制回收
     }
+
+    export enum LandResizeSettlementType {
+        NoChange = 0, // 不补不退
+        Pay = 1, // 需补差价
+        Refund = 2, // 需退还差价
+    }
 }
