@@ -26,7 +26,7 @@ if has_config("devtool") then
     add_requires("imgui_color_text_edit")
 end
 if has_config("scripting") then
-    add_requires("jspp 6ea0db6d4039b9042f051e11a202bbb2dcfea10c")
+    add_requires("jspp 0.3.0")
 end
 
 
@@ -236,10 +236,12 @@ target_end()
 package("jspp")
     set_urls("https://github.com/engsr6982/jspp.git")
 
+    add_versions("0.3.0", "a8b6948db1b6bc51ac909d1308dc8f19e4d10dc3")
+
     add_configs("backend", {default = "QuickJs", values = {"QuickJs", "V8"}})
 
     add_deps("cmake")
-    add_deps("quickjs-ng v0.15.1")
+    add_deps("quickjs-ng v0.16.2")
 
     on_load(function (package)
         package:add("defines", "JSPP_BACKEND_QUICKJS")
