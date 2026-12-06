@@ -138,7 +138,7 @@ public:
             jspp::EngineScope          lock{engine};
             jspp::TransientObjectScope _{};
 
-            auto& persent = tracked->global();
+            auto& persent = tracked->handle();
             auto  fn      = persent.get();
 
             auto sori = jspp::binding::toJs(origin, jspp::binding::ReturnValuePolicy::kReference, {});

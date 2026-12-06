@@ -26,7 +26,7 @@ if has_config("devtool") then
     add_requires("imgui_color_text_edit")
 end
 if has_config("scripting") then
-    add_requires("jspp 0.3.0")
+    add_requires("jspp 0.3.1")
 end
 
 
@@ -237,6 +237,7 @@ package("jspp")
     set_urls("https://github.com/engsr6982/jspp.git")
 
     add_versions("0.3.0", "a8b6948db1b6bc51ac909d1308dc8f19e4d10dc3")
+    add_versions("0.3.1", "819d2704bf709de092a290ccf1eb229ad8520857")
 
     add_configs("backend", {default = "QuickJs", values = {"QuickJs", "V8"}})
 

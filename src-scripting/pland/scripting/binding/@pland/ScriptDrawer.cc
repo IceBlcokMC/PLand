@@ -14,8 +14,8 @@ struct jspp::binding::TypeConverter<land::drawer::GeoId> {
         return Number::newNumber(static_cast<double>(id));
     }
     static land::drawer::GeoId toCpp(Local<Value> const& value) {
-        using type = land::scripting::VectorMemberType_t<land::drawer::GeoId, &land::drawer::GeoId::value>;
-        return land::drawer::GeoId{value.asNumber().getValueAs<type>()};
+        using vtype = decltype(land::drawer::GeoId::value);
+        return land::drawer::GeoId{value.asNumber().getValueAs<vtype>()};
     }
 };
 

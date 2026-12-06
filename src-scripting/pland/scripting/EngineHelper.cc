@@ -19,7 +19,8 @@
 namespace land::scripting {
 
 EngineOwnData::~EngineOwnData() {
-    auto& bootstrap = PLand::getInstance().getScriptingBootstrap();
+    auto& inst      = PLand::getInstance();
+    auto& bootstrap = inst.getScriptingBootstrap();
     {
         if (auto control = this->eventLoopControl) {
             control->abort.store(true);

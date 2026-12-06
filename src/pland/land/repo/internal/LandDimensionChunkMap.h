@@ -23,6 +23,7 @@ namespace land::internal {
  */
 class LandDimensionChunkMap {
 public:
+    // TODO: BidirectionalMap 已废弃，迁移到 BiMultimap
     using TypedBidirectionalMap = BidirectionalMap<ChunkID, LandID>; // 区块 --> 领地
 
     using DimensionMap = absl::flat_hash_map<LandDimid, TypedBidirectionalMap>;

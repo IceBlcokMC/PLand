@@ -9,7 +9,7 @@ class Player;
 
 namespace land {
 class SelectorManager;
-class AbstractSelector;
+class SelectorBase;
 } // namespace land
 
 namespace land::service {
@@ -31,7 +31,7 @@ public:
     /**
      * 开始一个新的选区任务
      */
-    LDNDAPI ll::Expected<> beginSelection(Player& player, std::unique_ptr<AbstractSelector> selector);
+    LDNDAPI ll::Expected<> beginSelection(Player& player, std::shared_ptr<SelectorBase> selector);
 
     /**
      * 结束当前选区任务
@@ -41,7 +41,7 @@ public:
     /**
      * 获取当前选区任务
      */
-    LDNDAPI AbstractSelector* tryGetSelection(Player& player) const;
+    LDNDAPI std::shared_ptr<SelectorBase> tryGetSelection(Player& player) const;
 };
 
 

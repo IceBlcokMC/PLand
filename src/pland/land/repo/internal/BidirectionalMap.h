@@ -16,7 +16,7 @@ using ValueType = std::conditional_t<std::is_arithmetic_v<T> || std::is_enum_v<T
  * @tparam V 值
  */
 template <typename K, typename V>
-class BidirectionalMap {
+class [[deprecated("BidirectionalMap is deprecated, use BiMultimap instead")]] BidirectionalMap {
 public:
     using ValuesSet = absl::flat_hash_set<V>; // Key -> Values 值集合
     using KeysSet   = absl::flat_hash_set<K>; // Value -> Keys 键集合

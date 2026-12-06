@@ -1,8 +1,9 @@
 #include "pland/gui/LandBuyGUI.h"
 
 #include <ll/api/form/CustomForm.h>
-#include <ll/api/form/SimpleForm.h>
 #include <ll/api/form/ModalForm.h>
+#include <ll/api/form/SimpleForm.h>
+
 
 #include "mc/world/actor/player/Player.h"
 
@@ -37,7 +38,7 @@ void LandBuyGUI::sendTo(Player& player) {
     auto localeCode = player.getLocaleCode();
 
     auto manager = land::PLand::getInstance().getSelectorManager();
-    if (!manager->hasSelector(player)) {
+    if (!manager->isSelecting(player)) {
         feedback_utils::sendErrorText(player, "请先使用 /pland new 来选择领地"_trl(localeCode));
         return;
     }
@@ -47,7 +48,7 @@ void LandBuyGUI::sendTo(Player& player) {
 
     auto selector = abstractSelect->as<ABSelector>();
     if (!selector) {
-        // TODO: handle thirdparty AbstractSelector
+        // TODO: handle thirdparty ISelector
         return;
     }
 

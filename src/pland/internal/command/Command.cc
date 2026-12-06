@@ -111,7 +111,7 @@ struct SetParam {
 void selection_set_point(CommandOrigin const& ori, CommandOutput& out, SetParam const& param) {
     auto& player = *static_cast<Player*>(ori.getEntity());
 
-    if (!PLand::getInstance().getSelectorManager()->hasSelector(player)) {
+    if (!PLand::getInstance().getSelectorManager()->isSelecting(player)) {
         feedback_utils::sendErrorText(
             out,
             "您还没有开启领地选区，请先使用 /pland new 命令"_trl(player.getLocaleCode())
@@ -126,7 +126,7 @@ void selection_set_point(CommandOrigin const& ori, CommandOutput& out, SetParam 
 
     auto abselector = selector->as<ABSelector>();
     if (!abselector) {
-        // TODO: handle thirdparty AbstractSelector
+        // TODO: handle thirdparty ISelector
         return;
     }
 

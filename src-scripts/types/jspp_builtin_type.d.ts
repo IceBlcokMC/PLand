@@ -29,3 +29,7 @@ declare type weak_ptr<T> = T | null;
 declare type reference_wrapper<T> = T;
 
 declare type filesystem_path = string;
+
+declare interface jspp_class_bultin_api {
+  $isDestroyed(): boolean;
+}

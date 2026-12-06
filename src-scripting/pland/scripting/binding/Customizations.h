@@ -11,9 +11,11 @@
 #include <mc/server/commands/CommandOrigin.h>
 #include <mc/world/actor/player/Player.h>
 
+
 #include "pland/land/LandResizeSettlement.h"
 
 #include <memory>
+#include <type_traits>
 #include <typeindex>
 #include <typeinfo>
 #include <utility>
@@ -76,7 +78,6 @@ struct PolymorphicTypeHook<CommandOrigin> {
         return src;
     }
 };
-
 template <>
 struct NativeInstanceFactory<Player> {
     template <typename U>
@@ -99,25 +100,18 @@ struct NativeInstanceFactory<Player> {
 
 } // namespace jspp::binding::traits
 
-namespace land::scripting {
-template <typename T, auto Member>
-using VectorMemberType_t = std::remove_cvref_t<decltype(std::declval<T>().*Member)>;
+namespace jspp::binding {
 
 template <typename T>
-concept Vector2Like = requires(T v) {
+concept Vec2Like = requires(T v) {
     { v.x };
     { v.z };
 };
-
 template <typename T>
-concept Vector3Like = Vector2Like<T> && requires(T v) {
+concept Vec3Like = Vec2Like<T> && requires(T v) {
     { v.y };
 };
-} // namespace land::scripting
-
-namespace jspp::binding {
-
-template <land::scripting::Vector2Like T>
+template <Vec2Like T>
 struct TypeConverter<T> {
     static Local<Value> toJs(T const& v, ReturnValuePolicy /* policy */, Local<Value> const& /* parent */) {
         auto obj = Object::newObject();
@@ -126,18 +120,17 @@ struct TypeConverter<T> {
         return obj;
     }
     static T toCpp(Local<Value> const& v) {
+        using trait = adapter::MemberPointerTraits<decltype(&T::x)>;
+        using vtype = trait::value_type;
+
         auto obj = v.asObject();
         return {
-            static_cast<land::scripting::VectorMemberType_t<T, &T::x>>(
-                obj.get(String::newString("x")).asNumber().getValueAs<land::scripting::VectorMemberType_t<T, &T::x>>()
-            ),
-            static_cast<land::scripting::VectorMemberType_t<T, &T::z>>(
-                obj.get(String::newString("z")).asNumber().getValueAs<land::scripting::VectorMemberType_t<T, &T::z>>()
-            ),
+            static_cast<vtype>(obj.get(String::newString("x")).asNumber().getValueAs<vtype>()),
+            static_cast<vtype>(obj.get(String::newString("z")).asNumber().getValueAs<vtype>()),
         };
     }
 };
-template <land::scripting::Vector3Like T>
+template <Vec3Like T>
 struct TypeConverter<T> {
     static Local<Value> toJs(T const& v, ReturnValuePolicy /* policy */, Local<Value> const& /* parent */) {
         auto obj = Object::newObject();
@@ -147,17 +140,14 @@ struct TypeConverter<T> {
         return obj;
     }
     static T toCpp(Local<Value> const& v) {
+        using trait = adapter::MemberPointerTraits<decltype(&T::x)>;
+        using vtype = trait::value_type;
+
         auto obj = v.asObject();
         return {
-            static_cast<land::scripting::VectorMemberType_t<T, &T::x>>(
-                obj.get(String::newString("x")).asNumber().getValueAs<land::scripting::VectorMemberType_t<T, &T::x>>()
-            ),
-            static_cast<land::scripting::VectorMemberType_t<T, &T::y>>(
-                obj.get(String::newString("y")).asNumber().getValueAs<land::scripting::VectorMemberType_t<T, &T::y>>()
-            ),
-            static_cast<land::scripting::VectorMemberType_t<T, &T::z>>(
-                obj.get(String::newString("z")).asNumber().getValueAs<land::scripting::VectorMemberType_t<T, &T::z>>()
-            ),
+            static_cast<vtype>(obj.get(String::newString("x")).asNumber().getValueAs<vtype>()),
+            static_cast<vtype>(obj.get(String::newString("y")).asNumber().getValueAs<vtype>()),
+            static_cast<vtype>(obj.get(String::newString("z")).asNumber().getValueAs<vtype>()),
         };
     }
 };
@@ -226,8 +216,8 @@ struct TypeConverter<land::LandResizeSettlement> {
         auto obj = value.asObject();
         return {
             .newTotalPrice = binding::toCpp<int64_t>(obj.get(String::newString("newTotalPrice"))),
-            .type = binding::toCpp<land::LandResizeSettlement::Type>(obj.get(String::newString("type"))),
-            .amount = binding::toCpp<int64_t>(obj.get(String::newString("amount"))),
+            .type          = binding::toCpp<land::LandResizeSettlement::Type>(obj.get(String::newString("type"))),
+            .amount        = binding::toCpp<int64_t>(obj.get(String::newString("amount"))),
         };
     }
 };

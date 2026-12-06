@@ -5,7 +5,8 @@
 #include "pland/drawer/DrawHandleManager.h"
 #include "pland/gui/NewLandGUI.h"
 #include "pland/land/Config.h"
-#include "pland/selector/AbstractSelector.h"
+#include "pland/selector/ISelector.h"
+#include "pland/selector/SelectorBase.h"
 #include "pland/utils/FeedbackUtils.h"
 #include "pland/utils/McUtils.h"
 
@@ -68,7 +69,7 @@ struct ABSelector::Impl {
 // ------------------- Life Cycle -------------------
 
 ABSelector::ABSelector(Player& player, LandDimid dimid, bool is3D)
-: AbstractSelector(),
+: SelectorBase(player),
   impl(std::make_unique<Impl>(player.getUuid(), dimid, is3D)) {
     impl->initTitlePackets(player.getLocaleCode());
 }
@@ -84,10 +85,9 @@ bool                    ABSelector::isPointASet() const { return impl->mPointA.h
 bool                    ABSelector::isPointBSet() const { return impl->mPointB.has_value(); }
 bool                    ABSelector::isPointABSet() const { return isPointASet() && isPointBSet(); }
 bool                    ABSelector::is3D() const { return impl->mIs3D; }
-Player*                 ABSelector::getPlayer() const { return impl->tryGetPlayer(); }
 
-bool ABSelector::isSpecifiedSelectTool(std::string const& typeName) const {
-    return ConfigProvider::getSelectionConfig().item == typeName;
+bool ABSelector::matchesToolType(HashedString const& toolTypeName) const {
+    return ConfigProvider::getSelectionConfig().item == toolTypeName.mStr;
 }
 
 std::optional<LandAABB> ABSelector::newLandAABB() const {

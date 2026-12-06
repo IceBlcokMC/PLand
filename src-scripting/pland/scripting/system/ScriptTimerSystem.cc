@@ -22,7 +22,7 @@ ScriptTimerSystem::newTimeout(jspp::Local<jspp::Function> callback, int64_t time
             co_return;
         }
 
-        auto& persint = tracked->global();
+        auto& persint = tracked->handle();
         auto  _       = jspp::EngineScope{persint.engine()};
         try {
             auto fn = persint.get();
@@ -56,7 +56,7 @@ ScriptTimerSystem::newInterval(jspp::Local<jspp::Function> callback, int64_t tim
                 co_return;
             }
 
-            auto& persint = tracked->global();
+            auto& persint = tracked->handle();
             auto  _       = jspp::EngineScope{persint.engine()};
             try {
                 auto fn = persint.get();
