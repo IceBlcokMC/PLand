@@ -6,6 +6,7 @@
 #include "jspp/core/Value.h"
 
 #include "mc/deps/core/math/Color.h"
+#include "mc/deps/core/string/HashedString.h"
 #include "mc/deps/ecs/WeakEntityRef.h"
 #include <mc/deps/core/utility/optional_ref.h>
 #include <mc/server/commands/CommandOrigin.h>
@@ -197,6 +198,16 @@ struct TypeConverter<mce::Color> {
         return mce::Color{str};
     }
 };
+template <>
+struct TypeConverter<HashedString> {
+    static Local<Value> toJs(HashedString const& v, ReturnValuePolicy /* policy */, Local<Value> const& /* parent */) {
+        return jspp::String::newString(v.mStr);
+    }
+    static HashedString toCpp(Local<Value> const& value) { return HashedString{value.asString().getValue()}; }
+};
+// std::string -> HashedString
+template <>
+struct internal::CppValueTypeTransformer<std::string, HashedString> : std::true_type {};
 
 /// 领地范围调整结算信息 -> plain object { newTotalPrice, type, amount }
 template <>

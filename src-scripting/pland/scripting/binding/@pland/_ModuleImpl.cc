@@ -48,6 +48,9 @@ jspp::ModuleMeta const& Modules::getPLandModule() {
                                     .export_class(kScriptPlayerRequestCreateLandEvent)
                                     .export_class(kScriptPlayerTransferLandBeforeEvent)
                                     .export_class(kScriptPlayerTransferLandAfterEvent)
+                                    .export_class(kScriptAbstractSelector)
+                                    .export_class(kScriptTwoPointSelector)
+                                    .export_class(kScriptSelectorManager)
                                     .build();
     return m;
 }

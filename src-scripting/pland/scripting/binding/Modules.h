@@ -86,6 +86,10 @@ struct Modules {
     static jspp::ClassMeta const kScriptPlayerRequestCreateLandEvent;            // impl in ScriptEventImpl.cc
     static jspp::ClassMeta const kScriptPlayerTransferLandBeforeEvent;           // impl in ScriptEventImpl.cc
     static jspp::ClassMeta const kScriptPlayerTransferLandAfterEvent;            // impl in ScriptEventImpl.cc
+
+    static jspp::ClassMeta const kScriptAbstractSelector;
+    static jspp::ClassMeta const kScriptTwoPointSelector;
+    static jspp::ClassMeta const kScriptSelectorManager;
 };
 
 
