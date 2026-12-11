@@ -100,30 +100,30 @@ struct LandPermTable final {
 
 // ! 注意：如果 LandContext 有更改，则必须递增 LandSchemaVersion，否则导致加载异常
 // 对于字段变动、重命名，请注册对应的 migrator 转换数据
-inline constexpr int kLandSchemaVersion = 35;
-struct LandContext {
-    int                        version{kLandSchemaVersion};      // 版本号
-    LandAABB                   mPos{};                           // 领地对角坐标
-    LandPos                    mTeleportPos{};                   // 领地传送坐标
-    LandID                     mLandID{INVALID_LAND_ID};         // 领地唯一ID  (由 LandRegistry::addLand() 时分配)
-    LandDimid                  mLandDimid{};                     // 领地所在维度
-    bool                       mIs3DLand{};                      // 是否为3D领地
-    LandPermTable              mLandPermTable{};                 // 领地权限
-    std::string                mLandOwner{};                     // 领地主人(语义由 mOwnership 决定)
-    std::optional<std::string> mPreviousOwner{};                 // 上一任领地主人(原始值，可能是 XUID)
-    std::vector<std::string>   mLandMembers{};                   // 领地成员
-    std::string                mLandName{"Unnamed territories"}; // 领地名称
-    int                        mOriginalBuyPrice{0};             // 原始购买价格
-    LandHoldType               mHoldType{LandHoldType::Bought};  // 购买/租赁模式
+inline constexpr int kLandSchemaVersion = 36;
+struct LandContext final {
+    int                        version{kLandSchemaVersion};     // 版本号
+    LandAABB                   bounds{};                        // 领地对角坐标
+    LandPos                    teleportPoint{};                 // 领地传送坐标
+    LandID                     id{INVALID_LAND_ID};             // 领地唯一ID  (由 LandRegistry::addLand() 时分配)
+    LandDimid                  dimensionId{};                   // 领地所在维度
+    bool                       is3D{};                          // 是否为3D领地
+    LandPermTable              permissions{};                   // 领地权限
+    std::string                owner{};                         // 领地主人(语义由 ownershipKind 决定)
+    std::optional<std::string> previousOwner{};                 // 上一任领地主人(原始值，可能是 XUID)
+    std::vector<std::string>   members{};                       // 领地成员
+    std::string                nickname{"Unnamed territories"}; // 领地名称
+    int                        lastOriginalPurchasePrice{0};    // 原始购买价格
+    LandHoldType               holdType{LandHoldType::Bought};  // 购买/租赁模式
     struct LeaseInfo {
-        LeaseState mState{LeaseState::None}; // 租赁状态
-        time_t     mStartAt{0};              // 租赁开始时间(秒)
-        time_t     mEndAt{0};                // 租赁到期时间(秒)
-    } mLeasing;
-    [[deprecated]] bool mIsConvertedLand{false};               // 是否为转换后的领地(其它插件创建的领地)
-    LandOwnershipKind   mOwnership{LandOwnershipKind::Player}; // 领地归属类型
-    LandID              mParentLandID{INVALID_LAND_ID};        // 父领地ID
-    std::vector<LandID> mSubLandIDs{};                         // 子领地ID
+        LeaseState state{LeaseState::None}; // 租赁状态
+        time_t     startAt{0};              // 租赁开始时间(秒)
+        time_t     endAt{0};                // 租赁到期时间(秒)
+    } leasingInfo;
+    [[deprecated]] bool fromThirdParty{false};                    // 是否为转换后的领地(其它插件创建的领地)
+    LandOwnershipKind   ownershipKind{LandOwnershipKind::Player}; // 领地归属类型
+    LandID              parentLandId{INVALID_LAND_ID};            // 父领地ID
+    std::vector<LandID> subLandIds{};                             // 子领地ID
 };
 
 

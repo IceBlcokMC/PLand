@@ -25,7 +25,7 @@ int64_t LandPriceService::calculatePriceRecursively(
     auto iter = impl->mHierarchyService.getDescendants(land);
     for (auto i : iter) {
         if (!func) {
-            result += i->getOriginalBuyPrice();
+            result += i->getLastOriginalPurchasePrice();
         } else {
             if (!func(i, result)) {
                 break;
@@ -46,7 +46,7 @@ ll::Expected<LandPriceService::PriceResult> LandPriceService::getSubLandPrice(La
 
 int64_t LandPriceService::getRefundAmount(std::shared_ptr<Land> const& land) const {
     auto const& conf = ConfigProvider::getBoughtConfig();
-    return PriceCalculate::calculateRefundsPrice(land->getOriginalBuyPrice(), conf.refundRate);
+    return PriceCalculate::calculateRefundsPrice(land->getLastOriginalPurchasePrice(), conf.refundRate);
 }
 
 int64_t LandPriceService::getRefundAmountRecursively(std::shared_ptr<Land> const& land) const {

@@ -38,7 +38,8 @@ public:
         if (root.contains(srcPtr)) {
             root[Ptr(std::string(dst))] = std::move(root[srcPtr]);
 
-            // 擦除旧数据的数据痕迹
+            // 从 src 的父节点中删除 src 的最后一段 key（仅删这一层成员，
+            // 不递归清理空父节点，也不删除父节点本身）
             auto parentPtr = srcPtr.parent_pointer();
             if (root.contains(parentPtr)) {
                 root[parentPtr].erase(srcPtr.back());

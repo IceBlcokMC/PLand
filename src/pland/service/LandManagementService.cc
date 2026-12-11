@@ -73,8 +73,8 @@ struct LandManagementService::Impl {
         if (auto expected = ensureEligibleForRefund(land, player.getLocaleCode()); !expected) {
             return expected;
         }
-        if (singleLand && land->getOriginalBuyPrice() <= 0) {
-            return {}; // 快速路径: 单个领地退款 + 没有原始价格
+        if (singleLand && land->getLastOriginalPurchasePrice() <= 0) {
+            return {}; // 快速路径: 单个领地退款 + 没有登记的购买价格
         }
 
         auto amount = singleLand ? mPriceService.getRefundAmount(land) : mPriceService.getRefundAmountRecursively(land);
@@ -204,7 +204,7 @@ ll::Expected<> LandManagementService::setLandOwnerless(Player& player, std::shar
         land->clearMembers();
     }
     land->setOwner(mce::UUID::EMPTY());
-    land->setOriginalBuyPrice(0); // 退款已结清，避免再次退款
+    land->setLastOriginalPurchasePrice(0); // 退款已结清，避免再次退款
 
     ll::event::EventBus::getInstance().publish(event::PlayerTransferLandAfterEvent{player, land, mce::UUID::EMPTY()});
     return {};
@@ -323,7 +323,7 @@ ll::Expected<> LandManagementService::handleChangeRange(
     expected = _applyRangeChange(player, land, *range);
     if (!expected) return expected;
 
-    land->setOriginalBuyPrice(settlement.newTotalPrice);
+    land->setLastOriginalPurchasePrice(settlement.newTotalPrice);
     impl->mSelectionService.endSelection(player);
 
     ll::event::EventBus::getInstance().publish(
@@ -566,7 +566,7 @@ ll::Expected<std::shared_ptr<Land>> LandManagementService::_payMoneyAndCreateOrd
         return ll::makeStringError("您的余额不足，无法购买"_trl(player.getLocaleCode()));
     }
     auto land = selector->newLand();
-    land->setOriginalBuyPrice(money);
+    land->setLastOriginalPurchasePrice(money);
 
     auto exp = _addOrdinaryLand(player, land);
     if (!exp) {
@@ -600,7 +600,7 @@ LandManagementService::_payMoneyAndCreateSubLand(Player& player, SubLandCreateSe
     }
 
     auto sub = selector->newSubLand();
-    sub->setOriginalBuyPrice(money);
+    sub->setLastOriginalPurchasePrice(money);
 
     auto exp = _ensureAndAttachSubLand(player, parent, sub);
     if (!exp) {

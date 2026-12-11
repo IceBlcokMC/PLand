@@ -48,11 +48,11 @@ struct Land::Impl {
         mCacheOwner = std::nullopt;
         mCacheMembers.clear();
 
-        if (mContext.mOwnership != LandOwnershipKind::PendingMigration) {
-            mCacheOwner = mce::UUID::fromString(mContext.mLandOwner);
+        if (mContext.ownershipKind != LandOwnershipKind::PendingMigration) {
+            mCacheOwner = mce::UUID::fromString(mContext.owner);
         }
-        mCacheMembers.reserve(mContext.mLandMembers.size());
-        for (auto const& member : mContext.mLandMembers) {
+        mCacheMembers.reserve(mContext.members.size());
+        for (auto const& member : mContext.members) {
             mCacheMembers.emplace(mce::UUID::fromString(member));
         }
 
@@ -70,38 +70,38 @@ struct Land::Impl {
         auto const warn      = [&](std::string_view reason) {
             logger.warn(
                 "Land {} ownership inconsistent ({}): kind={}, owner={}, cacheOwner={}",
-                mContext.mLandID,
+                mContext.id,
                 reason,
-                static_cast<int>(mContext.mOwnership),
-                mContext.mLandOwner,
+                static_cast<int>(mContext.ownershipKind),
+                mContext.owner,
                 cacheText
             );
         };
 
-        switch (mContext.mOwnership) {
+        switch (mContext.ownershipKind) {
         case LandOwnershipKind::Player:
-            if (!mce::UUID::canParse(mContext.mLandOwner)) {
+            if (!mce::UUID::canParse(mContext.owner)) {
                 warn("owner is not a parsable UUID");
             }
             break;
         case LandOwnershipKind::Ownerless:
-            if (mContext.mLandOwner != mce::UUID::EMPTY().asString()) {
+            if (mContext.owner != mce::UUID::EMPTY().asString()) {
                 warn("ownerless land still stores an owner");
             }
             break;
         case LandOwnershipKind::System:
-            if (mContext.mLandOwner != SYSTEM_ACCOUNT_UUID_STR) {
+            if (mContext.owner != SYSTEM_ACCOUNT_UUID_STR) {
                 warn("system land owner is not the system account");
             }
             break;
         case LandOwnershipKind::PendingMigration:
-            if (mce::UUID::canParse(mContext.mLandOwner)) {
+            if (mce::UUID::canParse(mContext.owner)) {
                 warn("owner is already a UUID");
             }
             break;
         }
 
-        if (mContext.mOwnership == LandOwnershipKind::PendingMigration) {
+        if (mContext.ownershipKind == LandOwnershipKind::PendingMigration) {
             if (mCacheOwner.has_value()) {
                 warn("pending migration land has a cached owner");
             }
@@ -117,12 +117,12 @@ Land::Land(LandContext ctx) : Land{} {
     impl->initCache();
 }
 Land::Land(LandAABB const& pos, LandDimid dimid, bool is3D, mce::UUID const& owner, LandPermTable ptable) : Land{} {
-    impl->mContext.mPos           = pos;
-    impl->mContext.mLandDimid     = dimid;
-    impl->mContext.mIs3DLand      = is3D;
-    impl->mContext.mLandOwner     = owner.asString();
-    impl->mContext.mOwnership     = deriveOwnershipKind(owner);
-    impl->mContext.mLandPermTable = ptable;
+    impl->mContext.bounds        = pos;
+    impl->mContext.dimensionId   = dimid;
+    impl->mContext.is3D          = is3D;
+    impl->mContext.owner         = owner.asString();
+    impl->mContext.ownershipKind = deriveOwnershipKind(owner);
+    impl->mContext.permissions   = ptable;
 
     impl->initCache();
 }
@@ -130,33 +130,33 @@ Land::~Land() = default;
 
 bool Land::isRegistered() const { return impl->mObserver != nullptr; }
 
-LandAABB const& Land::getAABB() const { return impl->mContext.mPos; }
+LandAABB const& Land::getAABB() const { return impl->mContext.bounds; }
 
-LandPos const& Land::getTeleportPos() const { return impl->mContext.mTeleportPos; }
+LandPos const& Land::getTeleportPos() const { return impl->mContext.teleportPoint; }
 bool           Land::setTeleportPos(LandPos const& pos) {
     if (getAABB().hasPos(pos.as<>())) {
-        impl->mContext.mTeleportPos = pos;
+        impl->mContext.teleportPoint = pos;
         markDirty();
         return true;
     }
     return false;
 }
 
-LandID    Land::getId() const { return impl->mContext.mLandID; }
-LandDimid Land::getDimensionId() const { return impl->mContext.mLandDimid; }
+LandID    Land::getId() const { return impl->mContext.id; }
+LandDimid Land::getDimensionId() const { return impl->mContext.dimensionId; }
 
-LandPermTable const& Land::getPermTable() const { return impl->mContext.mLandPermTable; }
+LandPermTable const& Land::getPermTable() const { return impl->mContext.permissions; }
 void                 Land::setPermTable(LandPermTable permTable) {
-    impl->mContext.mLandPermTable = permTable;
+    impl->mContext.permissions = permTable;
     markDirty();
 }
 
 mce::UUID const& Land::getOwner() const {
     if (!impl->mCacheOwner) {
-        if (impl->mContext.mOwnership == LandOwnershipKind::PendingMigration) {
+        if (impl->mContext.ownershipKind == LandOwnershipKind::PendingMigration) {
             return mce::UUID::EMPTY();
         }
-        impl->mCacheOwner = mce::UUID(impl->mContext.mLandOwner);
+        impl->mCacheOwner = mce::UUID(impl->mContext.owner);
     }
     return *impl->mCacheOwner;
 }
@@ -164,15 +164,15 @@ void Land::setOwner(mce::UUID const& uuid) {
     auto const kind = deriveOwnershipKind(uuid);
     auto const old  = impl->mCacheOwner.value_or(mce::UUID::EMPTY());
 
-    if (old == uuid && kind == impl->mContext.mOwnership) {
+    if (old == uuid && kind == impl->mContext.ownershipKind) {
         return; // 归属状态未发生变化
     }
 
-    auto const oldKind            = impl->mContext.mOwnership;
-    impl->mContext.mPreviousOwner = impl->mContext.mLandOwner; // 记录上一任, 供审计与撤销使用
-    impl->mCacheOwner             = uuid;
-    impl->mContext.mLandOwner     = uuid.asString();
-    impl->mContext.mOwnership     = kind;
+    auto const oldKind           = impl->mContext.ownershipKind;
+    impl->mContext.previousOwner = impl->mContext.owner; // 记录上一任, 供审计与撤销使用
+    impl->mCacheOwner            = uuid;
+    impl->mContext.owner         = uuid.asString();
+    impl->mContext.ownershipKind = kind;
     markDirty();
     impl->assertOwnershipConsistency();
 
@@ -187,15 +187,15 @@ void Land::setOwner(mce::UUID const& uuid) {
         observer->onOwnershipChanged(shared_from_this(), oldKind, kind);
     }
 }
-LandOwnershipKind  Land::getOwnershipKind() const { return impl->mContext.mOwnership; }
-bool               Land::isOwnerless() const { return impl->mContext.mOwnership == LandOwnershipKind::Ownerless; }
-bool               Land::isPlayerOwned() const { return impl->mContext.mOwnership == LandOwnershipKind::Player; }
-std::string const& Land::getRawOwner() const { return impl->mContext.mLandOwner; }
-std::optional<std::string> const& Land::getPreviousOwner() const { return impl->mContext.mPreviousOwner; }
+LandOwnershipKind  Land::getOwnershipKind() const { return impl->mContext.ownershipKind; }
+bool               Land::isOwnerless() const { return impl->mContext.ownershipKind == LandOwnershipKind::Ownerless; }
+bool               Land::isPlayerOwned() const { return impl->mContext.ownershipKind == LandOwnershipKind::Player; }
+std::string const& Land::getRawOwner() const { return impl->mContext.owner; }
+std::optional<std::string> const& Land::getPreviousOwner() const { return impl->mContext.previousOwner; }
 bool                              Land::isSystemOwned() const {
     assert(SYSTEM_ACCOUNT_UUID != mce::UUID::EMPTY());
     assert(SYSTEM_ACCOUNT_UUID.asString() == SYSTEM_ACCOUNT_UUID_STR);
-    return impl->mContext.mOwnership == LandOwnershipKind::System;
+    return impl->mContext.ownershipKind == LandOwnershipKind::System;
 }
 std::unordered_set<mce::UUID> const& Land::getMembers() const { return impl->mCacheMembers; }
 
@@ -204,7 +204,7 @@ bool Land::addLandMember(mce::UUID const& uuid) {
         return false;
     }
     impl->mCacheMembers.insert(uuid);
-    impl->mContext.mLandMembers.emplace_back(uuid.asString());
+    impl->mContext.members.emplace_back(uuid.asString());
     markDirty();
     if (auto observer = tryGetObserver()) {
         observer->onMemberAdded(shared_from_this(), uuid);
@@ -216,7 +216,7 @@ bool Land::removeLandMember(mce::UUID const& uuid) {
         return false;
     }
     impl->mCacheMembers.erase(uuid);
-    std::erase_if(impl->mContext.mLandMembers, [uuid = uuid.asString()](auto const& u) { return u == uuid; });
+    std::erase_if(impl->mContext.members, [uuid = uuid.asString()](auto const& u) { return u == uuid; });
     markDirty();
     if (auto observer = tryGetObserver()) {
         observer->onMemberRemoved(shared_from_this(), uuid);
@@ -225,43 +225,45 @@ bool Land::removeLandMember(mce::UUID const& uuid) {
 }
 void Land::clearMembers() {
     impl->mCacheMembers.clear();
-    impl->mContext.mLandMembers.clear();
+    impl->mContext.members.clear();
     markDirty();
     if (auto observer = tryGetObserver()) {
         observer->onMembersCleared(shared_from_this());
     }
 }
 
-std::string const& Land::getName() const { return impl->mContext.mLandName; }
+std::string const& Land::getName() const { return impl->mContext.nickname; }
 void               Land::setName(std::string const& name) {
-    impl->mContext.mLandName = name;
+    impl->mContext.nickname = name;
     markDirty();
 }
 
-int  Land::getOriginalBuyPrice() const { return impl->mContext.mOriginalBuyPrice; }
-void Land::setOriginalBuyPrice(int price) {
-    impl->mContext.mOriginalBuyPrice = price;
+int  Land::getLastOriginalPurchasePrice() const { return impl->mContext.lastOriginalPurchasePrice; }
+void Land::setLastOriginalPurchasePrice(int price) {
+    impl->mContext.lastOriginalPurchasePrice = price;
     markDirty();
 }
+int  Land::getOriginalBuyPrice() const { return getLastOriginalPurchasePrice(); }
+void Land::setOriginalBuyPrice(int price) { setLastOriginalPurchasePrice(price); }
 
-LandHoldType Land::getHoldType() const { return impl->mContext.mHoldType; }
-LeaseState   Land::getLeaseState() const { return impl->mContext.mLeasing.mState; }
-bool         Land::isBought() const { return impl->mContext.mHoldType == LandHoldType::Bought; }
-bool         Land::isLeased() const { return impl->mContext.mHoldType == LandHoldType::Leased; }
-bool         Land::isLeaseActive() const { return isLeased() && impl->mContext.mLeasing.mState == LeaseState::Active; }
-bool         Land::isLeaseFrozen() const { return isLeased() && impl->mContext.mLeasing.mState == LeaseState::Frozen; }
-bool   Land::isLeaseExpired() const { return isLeased() && impl->mContext.mLeasing.mState == LeaseState::Expired; }
-time_t Land::getLeaseStartAt() const { return impl->mContext.mLeasing.mStartAt; }
-time_t Land::getLeaseEndAt() const { return impl->mContext.mLeasing.mEndAt; }
+LandHoldType Land::getHoldType() const { return impl->mContext.holdType; }
+LeaseState   Land::getLeaseState() const { return impl->mContext.leasingInfo.state; }
+bool         Land::isBought() const { return impl->mContext.holdType == LandHoldType::Bought; }
+bool         Land::isLeased() const { return impl->mContext.holdType == LandHoldType::Leased; }
+bool   Land::isLeaseActive() const { return isLeased() && impl->mContext.leasingInfo.state == LeaseState::Active; }
+bool   Land::isLeaseFrozen() const { return isLeased() && impl->mContext.leasingInfo.state == LeaseState::Frozen; }
+bool   Land::isLeaseExpired() const { return isLeased() && impl->mContext.leasingInfo.state == LeaseState::Expired; }
+time_t Land::getLeaseStartAt() const { return impl->mContext.leasingInfo.startAt; }
+time_t Land::getLeaseEndAt() const { return impl->mContext.leasingInfo.endAt; }
 
 void Land::setHoldType(LandHoldType type) {
-    impl->mContext.mHoldType = type;
+    impl->mContext.holdType = type;
     markDirty();
 }
 void Land::setLeaseState(LeaseState state) {
-    auto old = impl->mContext.mLeasing.mState;
+    auto old = impl->mContext.leasingInfo.state;
     if (old != state) {
-        impl->mContext.mLeasing.mState = state;
+        impl->mContext.leasingInfo.state = state;
         markDirty();
         if (auto observer = tryGetObserver()) {
             observer->onLeaseStateChanged(shared_from_this(), old, state);
@@ -269,19 +271,20 @@ void Land::setLeaseState(LeaseState state) {
     }
 }
 void Land::setLeaseStartAt(time_t ts) {
-    impl->mContext.mLeasing.mStartAt = ts;
+    impl->mContext.leasingInfo.startAt = ts;
     markDirty();
 }
 void Land::setLeaseEndAt(time_t ts) {
-    impl->mContext.mLeasing.mEndAt = ts;
+    impl->mContext.leasingInfo.endAt = ts;
     markDirty();
 }
 
-bool Land::is3D() const { return impl->mContext.mIs3DLand; }
+bool Land::is3D() const { return impl->mContext.is3D; }
 bool Land::isOwner(mce::UUID const& uuid) const { return uuid != mce::UUID::EMPTY() && impl->mCacheOwner == uuid; }
 bool Land::isMember(mce::UUID const& uuid) const { return impl->mCacheMembers.contains(uuid); }
-bool Land::isConvertedLand() const { return impl->mContext.mIsConvertedLand; }
-bool Land::isOwnerDataIsXUID() const { return impl->mContext.mOwnership == LandOwnershipKind::PendingMigration; }
+bool Land::isFromThirdParty() const { return impl->mContext.fromThirdParty; }
+bool Land::isConvertedLand() const { return isFromThirdParty(); }
+bool Land::isOwnerDataIsXUID() const { return impl->mContext.ownershipKind == LandOwnershipKind::PendingMigration; }
 bool Land::isDirty() const { return impl->mDirtyCounter.load(std::memory_order_relaxed) > 0; }
 void Land::markDirty() {
     impl->mDirtyCounter.fetch_add(1, std::memory_order_relaxed);
@@ -308,8 +311,8 @@ LandType Land::getType() const {
     }
     [[unlikely]] throw std::runtime_error("Unknown land type");
 }
-bool Land::hasParentLand() const { return impl->mContext.mParentLandID != INVALID_LAND_ID; }
-bool Land::hasSubLand() const { return !impl->mContext.mSubLandIDs.empty(); }
+bool Land::hasParentLand() const { return impl->mContext.parentLandId != INVALID_LAND_ID; }
+bool Land::hasSubLand() const { return !impl->mContext.subLandIds.empty(); }
 
 bool Land::isOrdinaryLand() const { return !hasParentLand() && !hasSubLand(); } // 无父 & 无子
 bool Land::isParentLand() const { return !hasParentLand() && hasSubLand(); }    // 无父 & 有子
@@ -321,31 +324,23 @@ bool Land::canCreateSubLand() const {
     auto const& conf        = ConfigProvider::getSubLandConfig();
     auto        nestedLevel = getNestedLevel();
     return nestedLevel < conf.maxNestedDepth && nestedLevel < GlobalSubLandMaxNestedLevel
-        && static_cast<int>(impl->mContext.mSubLandIDs.size()) < conf.maxSubLandsPerLand;
+        && static_cast<int>(impl->mContext.subLandIds.size()) < conf.maxSubLandsPerLand;
 }
 
-LandID              Land::getParentLandID() const { return impl->mContext.mParentLandID; }
-std::vector<LandID> Land::getSubLandIDs() const { return impl->mContext.mSubLandIDs; }
+LandID              Land::getParentLandID() const { return impl->mContext.parentLandId; }
+std::vector<LandID> Land::getSubLandIDs() const { return impl->mContext.subLandIds; }
 
 int Land::getNestedLevel() const { return impl->mCacheNestedLevel.value_or(0); }
 
 
 bool Land::isCollision(BlockPos const& pos, int radius) const {
-    LandPos minPos(
-        pos.x - radius,
-        impl->mContext.mIs3DLand ? pos.y - radius : impl->mContext.mPos.min.y,
-        pos.z - radius
-    );
-    LandPos maxPos(
-        pos.x + radius,
-        impl->mContext.mIs3DLand ? pos.y + radius : impl->mContext.mPos.max.y,
-        pos.z + radius
-    );
-    auto aabb = LandAABB(minPos, maxPos);
+    LandPos minPos(pos.x - radius, impl->mContext.is3D ? pos.y - radius : impl->mContext.bounds.min.y, pos.z - radius);
+    LandPos maxPos(pos.x + radius, impl->mContext.is3D ? pos.y + radius : impl->mContext.bounds.max.y, pos.z + radius);
+    auto    aabb = LandAABB(minPos, maxPos);
     return isCollision(aabb);
 }
 
-bool Land::isCollision(LandAABB const& aabb) const { return LandAABB::isCollision(impl->mContext.mPos, aabb); }
+bool Land::isCollision(LandAABB const& aabb) const { return LandAABB::isCollision(impl->mContext.bounds, aabb); }
 
 
 LandPermType Land::getPermType(mce::UUID const& uuid) const { return getEffectiveRole(uuid); }
@@ -359,7 +354,7 @@ LandRole     Land::getEffectiveRole(mce::UUID const& uuid) const {
 }
 
 void Land::migrateOwner(mce::UUID const& ownerUUID) {
-    if (isConvertedLand() && isOwnerDataIsXUID()) {
+    if (isFromThirdParty() && isOwnerDataIsXUID()) {
         setOwner(ownerUUID);
     }
 }
@@ -370,13 +365,13 @@ void Land::load(nlohmann::json& json) {
 }
 nlohmann::json Land::toJson() const { return json_util::struct_to_json(impl->mContext); }
 
-bool Land::operator==(Land const& other) const { return impl->mContext.mLandID == other.impl->mContext.mLandID; }
+bool Land::operator==(Land const& other) const { return impl->mContext.id == other.impl->mContext.id; }
 
 
 // friend API
 LandContext& Land::_getContext() const { return impl->mContext; }
 void         Land::_setCachedNestedLevel(int level) { impl->mCacheNestedLevel = level; }
-void         Land::_setLandId(LandID id) { impl->mContext.mLandID = id; }
+void         Land::_setLandId(LandID id) { impl->mContext.id = id; }
 void         Land::_reinit(LandContext context, unsigned int dirtyDiff) {
     impl->mContext = std::move(context);
     resetDirtyCounter(dirtyDiff);
@@ -386,7 +381,7 @@ bool Land::_setAABB(LandAABB const& newRange) {
     if (!isOrdinaryLand()) {
         return false;
     }
-    impl->mContext.mPos = newRange;
+    impl->mContext.bounds = newRange;
     markDirty();
     return true;
 }

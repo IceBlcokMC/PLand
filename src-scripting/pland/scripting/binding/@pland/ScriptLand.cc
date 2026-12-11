@@ -24,7 +24,7 @@ decltype(Modules::kScriptLand) Modules::kScriptLand = //
         .prop_readonly("isLeaseActive", &Land::isLeaseActive)
         .prop_readonly("isLeaseFrozen", &Land::isLeaseFrozen)
         .prop_readonly("isLeaseExpired", &Land::isLeaseExpired)
-        .prop_readonly("isConvertedLand", &Land::isConvertedLand)     // legacy api
+        .prop_readonly("isFromThirdParty", &Land::isFromThirdParty)
         .prop_readonly("isOwnerDataIsXUID", &Land::isOwnerDataIsXUID) // legacy api
         .prop_readonly("hasParentLand", &Land::hasParentLand)
         .prop_readonly("hasSubLand", &Land::hasSubLand)
@@ -50,8 +50,8 @@ decltype(Modules::kScriptLand) Modules::kScriptLand = //
         .method("clearMembers", &Land::clearMembers)
         .method("getName", &Land::getName)
         .method("setName", &Land::setName)
-        .method("getOriginalBuyPrice", &Land::getOriginalBuyPrice)
-        .method("setOriginalBuyPrice", &Land::setOriginalBuyPrice)
+        .method("getLastOriginalPurchasePrice", &Land::getLastOriginalPurchasePrice)
+        .method("setLastOriginalPurchasePrice", &Land::setLastOriginalPurchasePrice)
         .method("getHoldType", &Land::getHoldType)
         .method("getLeaseState", &Land::getLeaseState)
         // time_t 为秒级时间戳，默认类型系统会对 time_t 的底层类型 long long 转换为 bigint

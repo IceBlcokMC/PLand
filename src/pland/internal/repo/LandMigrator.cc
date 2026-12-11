@@ -240,6 +240,36 @@ LandMigrator::LandMigrator() {
         data["mOwnership"] = static_cast<std::underlying_type_t<LandOwnershipKind>>(kind);
         return true;
     });
+
+    // 35 -> 36
+    registerMigrationUnit(36, [](LandMigrator::container_t& data) -> bool {
+        constexpr JsonNodeReMapper remappers[] = {
+            {             "/mPos",                    "/bounds"},
+            {     "/mTeleportPos",             "/teleportPoint"},
+            {          "/mLandID",                        "/id"},
+            {       "/mLandDimid",               "/dimensionId"},
+            {        "/mIs3DLand",                      "/is3D"},
+            {   "/mLandPermTable",               "/permissions"},
+            {       "/mLandOwner",                     "/owner"},
+            {   "/mPreviousOwner",             "/previousOwner"},
+            {     "/mLandMembers",                   "/members"},
+            {        "/mLandName",                  "/nickname"},
+            {"/mOriginalBuyPrice", "/lastOriginalPurchasePrice"},
+            {        "/mHoldType",                  "/holdType"},
+            {  "/mLeasing/mState",         "/leasingInfo/state"},
+            {"/mLeasing/mStartAt",       "/leasingInfo/startAt"},
+            {  "/mLeasing/mEndAt",         "/leasingInfo/endAt"},
+            { "/mIsConvertedLand",            "/fromThirdParty"},
+            {       "/mOwnership",             "/ownershipKind"},
+            {    "/mParentLandID",              "/parentLandId"},
+            {      "/mSubLandIDs",                "/subLandIds"},
+        };
+        mapPath(data, remappers);
+
+        // 子键搬空后遗留的空容器
+        data.erase("mLeasing");
+        return true;
+    });
 }
 
 } // namespace internal

@@ -27,8 +27,8 @@ declare module "@pland" {
         readonly isLeaseFrozen: boolean;
         /** 租赁是否过期 */
         readonly isLeaseExpired: boolean;
-        /** @deprecated 当前领地是否来自其它插件导入转换 */
-        readonly isConvertedLand: boolean;
+        /** 当前领地是否由其它插件创建 */
+        readonly isFromThirdParty: boolean;
         /** @deprecated 领地主人数据是否以 XUID 存储 */
         readonly isOwnerDataIsXUID: boolean;
         /** 当前领地是否有父领地 */
@@ -134,14 +134,14 @@ declare module "@pland" {
         setName(name: string): void;
 
         /**
-         * 获取领地原始购买价格
+         * 获取领地购买价格
          */
-        getOriginalBuyPrice(): number;
+        getLastOriginalPurchasePrice(): number;
 
         /**
-         * 设置领地原始购买价格
+         * 设置领地购买价格
          */
-        setOriginalBuyPrice(price: number): void;
+        setLastOriginalPurchasePrice(price: number): void;
 
         /**
          * 获取领地持有类型

@@ -135,8 +135,14 @@ public:
 
     LDAPI void setName(std::string const& name);
 
+    LDNDAPI int getLastOriginalPurchasePrice() const;
+
+    LDAPI void setLastOriginalPurchasePrice(int price);
+
+    [[deprecated("Use getLastOriginalPurchasePrice()")]]
     LDNDAPI int getOriginalBuyPrice() const;
 
+    [[deprecated("Use setLastOriginalPurchasePrice()")]]
     LDAPI void setOriginalBuyPrice(int price);
 
     /**
@@ -221,7 +227,12 @@ public:
 
     LDNDAPI bool isMember(mce::UUID const& uuid) const;
 
-    [[deprecated]] LDNDAPI bool isConvertedLand() const;
+    /**
+     * @brief 判断领地是否由其它插件创建
+     */
+    LDNDAPI bool isFromThirdParty() const;
+
+    [[deprecated("Use isFromThirdParty()")]] LDNDAPI bool isConvertedLand() const;
 
     [[deprecated]] LDNDAPI bool isOwnerDataIsXUID() const;
 

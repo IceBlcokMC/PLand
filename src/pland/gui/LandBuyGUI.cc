@@ -269,7 +269,7 @@ void LandBuyGUI::_impl(Player& player, LandResizeSelector* selector) {
         return;
     }
 
-    int const originalPrice = land->getOriginalBuyPrice(); // 原始购买价格
+    int const originalPrice = land->getLastOriginalPurchasePrice();
 
     std::string content = "体积: {0}x{1}x{2} = {3}\n范围: {4}\n原购买价格: {5}"_trl(
         localeCode,

@@ -45,8 +45,8 @@ LandHierarchyService::attachSubLand(std::shared_ptr<Land> const& parent, std::sh
         if (sub->getId() == INVALID_LAND_ID) {
             ctx.allocateId(sub); // 分配ID
         }
-        parent->_getContext().mSubLandIDs.push_back(sub->getId());
-        sub->_getContext().mParentLandID = parent->getId();
+        parent->_getContext().subLandIds.push_back(sub->getId());
+        sub->_getContext().parentLandId = parent->getId();
 
         parent->markDirty();
         sub->markDirty();
@@ -74,7 +74,7 @@ ll::Expected<> LandHierarchyService::deleteSubLand(std::shared_ptr<Land> const& 
 
     // isSubLand 约束 sub 必须为最底层，那么 sub 后面没有任何节点，这里不需要更新层级缓存
     return impl->mLandRegistry.executeTransaction({parent, sub}, [&](TransactionContext& context) -> bool {
-        std::erase_if(parent->_getContext().mSubLandIDs, [&](LandID id) { return id == sub->getId(); });
+        std::erase_if(parent->_getContext().subLandIds, [&](LandID id) { return id == sub->getId(); });
         parent->markDirty();
         context.markForRemoval(sub);
         return true;
@@ -102,7 +102,7 @@ ll::Expected<> LandHierarchyService::deleteLandRecursive(std::shared_ptr<Land> c
     return impl->mLandRegistry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
         // 擦除父领地中的记录
         if (parent) {
-            std::erase_if(parent->_getContext().mSubLandIDs, [&](LandID const& id) { return id == land->getId(); });
+            std::erase_if(parent->_getContext().subLandIds, [&](LandID const& id) { return id == land->getId(); });
             parent->markDirty();
         }
         // 联级移除子领地
@@ -130,7 +130,7 @@ ll::Expected<> LandHierarchyService::deleteParentLandAndPromoteChildren(std::sha
 
     auto result = impl->mLandRegistry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
         for (auto& sub : subs) {
-            sub->_getContext().mParentLandID = INVALID_LAND_ID;
+            sub->_getContext().parentLandId = INVALID_LAND_ID;
             sub->markDirty();
         }
         context.markForRemoval(parent);
@@ -166,14 +166,14 @@ ll::Expected<> LandHierarchyService::deleteMixLandAndTransferChildren(std::share
     txnParticipants.insert(subs.begin(), subs.end());
 
     auto result = impl->mLandRegistry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
-        std::erase_if(parent->_getContext().mSubLandIDs, [&](LandID const& id) { return id == mixLand->getId(); });
+        std::erase_if(parent->_getContext().subLandIds, [&](LandID const& id) { return id == mixLand->getId(); });
         context.markForRemoval(mixLand); // 移除 mixLand
         parent->markDirty();
 
         auto const parentId = parent->getId();
         for (auto& sub : subs) {
-            sub->_getContext().mParentLandID = parentId;
-            parent->_getContext().mSubLandIDs.push_back(sub->getId()); // 添加子领地到父领地记录中
+            sub->_getContext().parentLandId = parentId;
+            parent->_getContext().subLandIds.push_back(sub->getId()); // 添加子领地到父领地记录中
             sub->markDirty();
             parent->markDirty();
         }
@@ -307,7 +307,8 @@ LandHierarchyService::ensureSubLandLegal(std::shared_ptr<Land> const& parent, st
     if (!parent->isBought() || !sub->isBought()) {
         return UNEXPECTED_UNSUPPORTED_LEASED_ERR();
     }
-    if (auto expected = LandCreateValidator::ensureLandRangeIsLegal(sub->getAABB(), sub->getDimensionId(), true); !expected) {
+    if (auto expected = LandCreateValidator::ensureLandRangeIsLegal(sub->getAABB(), sub->getDimensionId(), true);
+        !expected) {
         return expected;
     }
     if (auto expected = LandCreateValidator::ensureSubLandPositionIsLegal(*this, parent, sub->getAABB()); !expected) {
