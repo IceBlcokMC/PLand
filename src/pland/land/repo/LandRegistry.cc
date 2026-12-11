@@ -896,41 +896,35 @@ LandRole LandRegistry::getEffectiveRole(mce::UUID const& uuid, LandID id, bool i
 
 
 std::shared_ptr<Land> LandRegistry::getLandAt(BlockPos const& pos, LandDimid dimid) const {
-    std::shared_lock<std::shared_mutex>       lock(impl->mDataMutex);
-    std::unordered_set<std::shared_ptr<Land>> result;
+    std::shared_lock<std::shared_mutex> lock(impl->mDataMutex);
 
     auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, internal::ChunkEncoder::encode(pos.x >> 4, pos.z >> 4));
     if (!landsIds) {
         return nullptr;
     }
 
+    // 同一坐标命中的领地构成单条祖先链, 层级 deepest wins
+    std::shared_ptr<Land> const* deepestLand = nullptr;
+    int                          maxLevel    = -1;
+
     for (auto const& id : *landsIds) {
-        if (auto iter = impl->mLandCache.find(id); iter != impl->mLandCache.end()) {
-            if (auto const& land = iter->second; land->getAABB().hasPos(pos, land->is3D())) {
-                result.insert(land);
-            }
+        auto iter = impl->mLandCache.find(id);
+        if (iter == impl->mLandCache.end()) {
+            continue;
+        }
+
+        auto const& land = iter->second;
+        if (!land->getAABB().hasPos(pos, land->is3D())) {
+            continue;
+        }
+
+        if (int currentLevel = land->getNestedLevel(); currentLevel > maxLevel) {
+            maxLevel    = currentLevel;
+            deepestLand = &land;
         }
     }
 
-    if (!result.empty()) {
-        if (result.size() == 1) {
-            return *result.begin(); // 只有一个领地，即普通领地
-        }
-
-        // 子领地优先级最高
-        std::shared_ptr<Land> deepestLand = nullptr;
-        int                   maxLevel    = -1;
-        for (auto& land : result) {
-            int currentLevel = land->getNestedLevel();
-            if (currentLevel > maxLevel) {
-                maxLevel    = currentLevel;
-                deepestLand = land;
-            }
-        }
-        return deepestLand;
-    }
-
-    return nullptr;
+    return deepestLand ? *deepestLand : nullptr;
 }
 std::unordered_set<std::shared_ptr<Land>>
 LandRegistry::getLandAt(BlockPos const& center, int radius, LandDimid dimid) const {
@@ -940,7 +934,6 @@ LandRegistry::getLandAt(BlockPos const& center, int radius, LandDimid dimid) con
         return {};
     }
 
-    std::unordered_set<internal::ChunkID>     visitedChunks; // 记录已访问的区块
     std::unordered_set<std::shared_ptr<Land>> lands;
 
     int minChunkX = (center.x - radius) >> 4;
@@ -950,13 +943,7 @@ LandRegistry::getLandAt(BlockPos const& center, int radius, LandDimid dimid) con
 
     for (int x = minChunkX; x <= maxChunkX; ++x) {
         for (int z = minChunkZ; z <= maxChunkZ; ++z) {
-            internal::ChunkID chunkId = internal::ChunkEncoder::encode(x, z);
-            if (visitedChunks.find(chunkId) != visitedChunks.end()) {
-                continue; // 如果区块已经访问过，则跳过
-            }
-            visitedChunks.insert(chunkId);
-
-            auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, chunkId);
+            auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, internal::ChunkEncoder::encode(x, z));
             if (!landsIds) {
                 continue;
             }
@@ -980,7 +967,6 @@ LandRegistry::getLandAt(BlockPos const& pos1, BlockPos const& pos2, LandDimid di
         return {};
     }
 
-    std::unordered_set<internal::ChunkID>     visitedChunks;
     std::unordered_set<std::shared_ptr<Land>> lands;
 
     int minChunkX = std::min(pos1.x, pos2.x) >> 4;
@@ -991,13 +977,7 @@ LandRegistry::getLandAt(BlockPos const& pos1, BlockPos const& pos2, LandDimid di
     auto aabb = LandAABB::make(LandPos::make(pos1), LandPos::make(pos2));
     for (int x = minChunkX; x <= maxChunkX; ++x) {
         for (int z = minChunkZ; z <= maxChunkZ; ++z) {
-            internal::ChunkID chunkId = internal::ChunkEncoder::encode(x, z);
-            if (visitedChunks.find(chunkId) != visitedChunks.end()) {
-                continue;
-            }
-            visitedChunks.insert(chunkId);
-
-            auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, chunkId);
+            auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, internal::ChunkEncoder::encode(x, z));
             if (!landsIds) {
                 continue;
             }
