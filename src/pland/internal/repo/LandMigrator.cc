@@ -50,7 +50,7 @@ LandMigrator::LandMigrator() {
         // --- 辅助 Lambda ---
 
         // 获取 v25 布尔值，如果不存在则使用默认值 (对应 v25 结构体默认值)
-        auto getV25 = [&](const std::string& key, bool defaultVal) -> bool {
+        auto getV25 = [&](std::string const& key, bool defaultVal) -> bool {
             if (oldPerms.contains(key) && oldPerms[key].is_boolean()) {
                 return oldPerms[key].get<bool>();
             }
@@ -170,8 +170,8 @@ LandMigrator::LandMigrator() {
 
         // 严格执行：冲突使用 false (即必须全部为 true 才能开启 v27 的 useContainer)
         // 风险提示：如果玩家以前只开了箱子没开桶，迁移后箱子也会被锁住！
-        bool mergedContainer = canOpenChest && canBarrel && canShulker && canDispenser && canDropper && canHopper
-                            && canBookshelf && canVault;
+        bool mergedContainer    = canOpenChest && canBarrel && canShulker && canDispenser && canDropper && canHopper
+                               && canBookshelf && canVault;
         newRole["useContainer"] = makeEntry(mergedContainer, true);
 
         // 3. 熔炉类 (useFurnaces)
@@ -208,14 +208,12 @@ LandMigrator::LandMigrator() {
         if (!root.contains("mLandPermTable")) {
             return true;
         }
-        auto& mLandPermTable = root["mLandPermTable"];
-        auto& role           = mLandPermTable["role"];
+        auto& role = root["mLandPermTable"]["role"];
 
-        static constexpr auto legacyField = "guest";
-        static constexpr auto newField    = "actor";
+        static constexpr auto remapper = JsonNodeReMapper{"/guest", "/actor"};
 
-        for (auto& [key, entry] : role.items()) {
-            mapPath(role, fmt::format("{}.{}", key, legacyField), fmt::format("{}.{}", key, newField));
+        for (auto& entry : role) {
+            mapPath(entry, remapper);
         }
         return true;
     });
