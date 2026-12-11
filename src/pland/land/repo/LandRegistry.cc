@@ -1,11 +1,12 @@
 #include "LandRegistry.h"
 #include "TransactionContext.h"
-#include "internal/LandDatabase.h"
-#include "internal/LandDimensionChunkMap.h"
-#include "internal/LandFlushQueue.h"
-#include "internal/LandMigrator.h"
-#include "internal/LegacyLandDatabaseReader.h"
-#include "internal/LegacyLandDatabaseUpgrader.h"
+#include "pland/internal/BiMultimap.h"
+#include "pland/internal/repo/LandDatabase.h"
+#include "pland/internal/repo/LandDimensionChunkMap.h"
+#include "pland/internal/repo/LandFlushQueue.h"
+#include "pland/internal/repo/LandMigrator.h"
+#include "pland/internal/repo/LegacyLandDatabaseReader.h"
+#include "pland/internal/repo/LegacyLandDatabaseUpgrader.h"
 
 #include "pland/Global.h"
 #include "pland/PLand.h"
@@ -77,8 +78,8 @@ struct LandRegistry::Impl : public observer::LandEventPublisher {
 
     std::unique_ptr<internal::LandFlushQueue> mFlushQueue; // 异步落盘队列
 
-    internal::BidirectionalMap<mce::UUID, LandID> mOwnerIdx;  // 领地主人索引
-    internal::BidirectionalMap<mce::UUID, LandID> mMemberIdx; // 领地成员索引
+    internal::BiMultimap<mce::UUID, LandID> mOwnerIdx;  // 领地主人索引
+    internal::BiMultimap<mce::UUID, LandID> mMemberIdx; // 领地成员索引
 
     // ===========================
     // 索引更新
@@ -89,7 +90,7 @@ struct LandRegistry::Impl : public observer::LandEventPublisher {
         if (oldOwner != newOwner) {
             // 更新索引
             auto updateIdx = [&]() {
-                mOwnerIdx.erase_value(oldOwner, land->getId());
+                mOwnerIdx.erase(oldOwner, land->getId());
                 mOwnerIdx.insert(newOwner, land->getId());
             };
             if (g_isInTransaction) {
@@ -112,10 +113,10 @@ struct LandRegistry::Impl : public observer::LandEventPublisher {
     }
     void onMemberRemoved(std::shared_ptr<Land> const& land, mce::UUID const& member) override {
         if (g_isInTransaction) {
-            mMemberIdx.erase_value(member, land->getId());
+            mMemberIdx.erase(member, land->getId());
         } else {
             std::unique_lock lock(mDataMutex);
-            mMemberIdx.erase_value(member, land->getId());
+            mMemberIdx.erase(member, land->getId());
         }
         LandEventPublisher::onMemberRemoved(land, member);
     }
@@ -166,11 +167,12 @@ struct LandRegistry::Impl : public observer::LandEventPublisher {
 
     void reverseClearMemberIdx(std::shared_ptr<Land> const& land) {
         // 特殊情况: 成员被清空, 不知道 key, 使用双向表反查此领地关联的成员(key)
-        auto id      = land->getId();
-        auto members = mMemberIdx.reverse(id);
-        for (auto& member : members) {
-            mMemberIdx.erase_value(member, id);
-        }
+        auto id = land->getId();
+        mMemberIdx.reverse_get(id, [&](auto members) {
+            for (auto& member : members) {
+                mMemberIdx.erase(member, id);
+            }
+        });
     }
 
     void initIndex(std::shared_ptr<Land> const& land) {
@@ -182,7 +184,7 @@ struct LandRegistry::Impl : public observer::LandEventPublisher {
     }
 
     void clearIndex(std::shared_ptr<Land> const& land) {
-        mOwnerIdx.erase_value(land->getOwner(), land->getId());
+        mOwnerIdx.erase(land->getOwner(), land->getId());
         reverseClearMemberIdx(land);
     }
 
@@ -765,7 +767,7 @@ std::shared_ptr<Land> LandRegistry::getLand(LandID id) const {
 void LandRegistry::forEachLand(std::function<bool(std::shared_ptr<Land> const&)> const& visitor) const {
     std::shared_lock lock(impl->mDataMutex);
 
-    for (const auto& land : impl->mLandCache | std::views::values) {
+    for (auto const& land : impl->mLandCache | std::views::values) {
         if (!visitor(land)) {
             return;
         }
@@ -798,7 +800,7 @@ std::vector<std::shared_ptr<Land>> LandRegistry::getLands(mce::UUID const& uuid,
 
     std::vector<std::shared_ptr<Land>> lands;
 
-    if (impl->mOwnerIdx.has_key(uuid)) {
+    if (impl->mOwnerIdx.contains_key(uuid)) {
         auto const& landIds = impl->mOwnerIdx.forward_at(uuid);
         lands.reserve(landIds.size());
 
@@ -810,7 +812,7 @@ std::vector<std::shared_ptr<Land>> LandRegistry::getLands(mce::UUID const& uuid,
     }
 
     if (includeShared) {
-        if (impl->mMemberIdx.has_key(uuid)) {
+        if (impl->mMemberIdx.contains_key(uuid)) {
             auto const& landIds = impl->mMemberIdx.forward_at(uuid);
             lands.reserve(lands.size() + landIds.size());
             for (auto id : landIds) {
@@ -828,7 +830,7 @@ std::vector<std::shared_ptr<Land>> LandRegistry::getLands(mce::UUID const& uuid,
 
     std::vector<std::shared_ptr<Land>> lands;
 
-    if (impl->mOwnerIdx.has_key(uuid)) {
+    if (impl->mOwnerIdx.contains_key(uuid)) {
         auto const& landIds = impl->mOwnerIdx.forward_at(uuid);
         lands.reserve(landIds.size());
 
@@ -894,41 +896,35 @@ LandRole LandRegistry::getEffectiveRole(mce::UUID const& uuid, LandID id, bool i
 
 
 std::shared_ptr<Land> LandRegistry::getLandAt(BlockPos const& pos, LandDimid dimid) const {
-    std::shared_lock<std::shared_mutex>       lock(impl->mDataMutex);
-    std::unordered_set<std::shared_ptr<Land>> result;
+    std::shared_lock<std::shared_mutex> lock(impl->mDataMutex);
 
     auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, internal::ChunkEncoder::encode(pos.x >> 4, pos.z >> 4));
     if (!landsIds) {
         return nullptr;
     }
 
+    // 同一坐标命中的领地构成单条祖先链, 层级 deepest wins
+    std::shared_ptr<Land> const* deepestLand = nullptr;
+    int                          maxLevel    = -1;
+
     for (auto const& id : *landsIds) {
-        if (auto iter = impl->mLandCache.find(id); iter != impl->mLandCache.end()) {
-            if (auto const& land = iter->second; land->getAABB().hasPos(pos, land->is3D())) {
-                result.insert(land);
-            }
+        auto iter = impl->mLandCache.find(id);
+        if (iter == impl->mLandCache.end()) {
+            continue;
+        }
+
+        auto const& land = iter->second;
+        if (!land->getAABB().hasPos(pos, land->is3D())) {
+            continue;
+        }
+
+        if (int currentLevel = land->getNestedLevel(); currentLevel > maxLevel) {
+            maxLevel    = currentLevel;
+            deepestLand = &land;
         }
     }
 
-    if (!result.empty()) {
-        if (result.size() == 1) {
-            return *result.begin(); // 只有一个领地，即普通领地
-        }
-
-        // 子领地优先级最高
-        std::shared_ptr<Land> deepestLand = nullptr;
-        int                   maxLevel    = -1;
-        for (auto& land : result) {
-            int currentLevel = land->getNestedLevel();
-            if (currentLevel > maxLevel) {
-                maxLevel    = currentLevel;
-                deepestLand = land;
-            }
-        }
-        return deepestLand;
-    }
-
-    return nullptr;
+    return deepestLand ? *deepestLand : nullptr;
 }
 std::unordered_set<std::shared_ptr<Land>>
 LandRegistry::getLandAt(BlockPos const& center, int radius, LandDimid dimid) const {
@@ -938,7 +934,6 @@ LandRegistry::getLandAt(BlockPos const& center, int radius, LandDimid dimid) con
         return {};
     }
 
-    std::unordered_set<internal::ChunkID>     visitedChunks; // 记录已访问的区块
     std::unordered_set<std::shared_ptr<Land>> lands;
 
     int minChunkX = (center.x - radius) >> 4;
@@ -948,13 +943,7 @@ LandRegistry::getLandAt(BlockPos const& center, int radius, LandDimid dimid) con
 
     for (int x = minChunkX; x <= maxChunkX; ++x) {
         for (int z = minChunkZ; z <= maxChunkZ; ++z) {
-            internal::ChunkID chunkId = internal::ChunkEncoder::encode(x, z);
-            if (visitedChunks.find(chunkId) != visitedChunks.end()) {
-                continue; // 如果区块已经访问过，则跳过
-            }
-            visitedChunks.insert(chunkId);
-
-            auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, chunkId);
+            auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, internal::ChunkEncoder::encode(x, z));
             if (!landsIds) {
                 continue;
             }
@@ -978,7 +967,6 @@ LandRegistry::getLandAt(BlockPos const& pos1, BlockPos const& pos2, LandDimid di
         return {};
     }
 
-    std::unordered_set<internal::ChunkID>     visitedChunks;
     std::unordered_set<std::shared_ptr<Land>> lands;
 
     int minChunkX = std::min(pos1.x, pos2.x) >> 4;
@@ -986,22 +974,17 @@ LandRegistry::getLandAt(BlockPos const& pos1, BlockPos const& pos2, LandDimid di
     int maxChunkX = std::max(pos1.x, pos2.x) >> 4;
     int maxChunkZ = std::max(pos1.z, pos2.z) >> 4;
 
+    auto aabb = LandAABB::make(LandPos::make(pos1), LandPos::make(pos2));
     for (int x = minChunkX; x <= maxChunkX; ++x) {
         for (int z = minChunkZ; z <= maxChunkZ; ++z) {
-            internal::ChunkID chunkId = internal::ChunkEncoder::encode(x, z);
-            if (visitedChunks.find(chunkId) != visitedChunks.end()) {
-                continue;
-            }
-            visitedChunks.insert(chunkId);
-
-            auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, chunkId);
+            auto landsIds = impl->mDimensionChunkMap.queryLand(dimid, internal::ChunkEncoder::encode(x, z));
             if (!landsIds) {
                 continue;
             }
 
             for (auto const& id : *landsIds) {
                 if (auto iter = impl->mLandCache.find(id); iter != impl->mLandCache.end()) {
-                    if (auto const& land = iter->second; land->isCollision(pos1, pos2)) {
+                    if (auto const& land = iter->second; land->isCollision(aabb)) {
                         lands.insert(land);
                     }
                 }

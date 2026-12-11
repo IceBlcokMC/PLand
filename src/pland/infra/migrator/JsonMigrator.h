@@ -2,6 +2,8 @@
 #include "DataMigrator.h"
 
 #include <nlohmann/json.hpp>
+#include <span>
+#include <string_view>
 
 namespace land::infra {
 
@@ -17,31 +19,24 @@ class JsonMigrator : public DataMigrator<J, JsonVersionAccessor<J>> {
 public:
     using Base = DataMigrator<J, JsonVersionAccessor<J>>;
 
-    struct Route {
-        const char* src;
-        const char* dst;
+    struct JsonNodeReMapper {
+        std::string_view src;
+        std::string_view dst;
     };
 
     /**
-     * @brief 将JSON数据中的路径从src映射到dst
+     * @brief 将 JSON 数据中 src 指向的节点移动到 dst
      *
-     * @param root JSON数据的引用，将被修改以包含路径映射信息
-     * @param src 源路径字符串视图，表示原始路径
-     * @param dst 目标路径字符串视图，表示映射后的目标路径
+     * @param root JSON 数据的引用，将被就地修改
+     * @param src 源路径，RFC 6901 JSON Pointer
+     * @param dst 目标路径，RFC 6901 JSON Pointer
      */
     inline static void mapPath(Base::container_t& root, std::string_view src, std::string_view dst) {
-        // 辅助函数：把 "land.bought.xxx" 变成 "/land/bought/xxx"
-        auto toPtr = [](std::string_view s) {
-            std::string res = "/";
-            for (char c : s) {
-                res += (c == '.' ? '/' : c);
-            }
-            return typename Base::container_t::json_pointer(res);
-        };
+        using Ptr = typename Base::container_t::json_pointer;
 
-        auto srcPtr = toPtr(src);
+        auto srcPtr = Ptr(std::string(src));
         if (root.contains(srcPtr)) {
-            root[toPtr(dst)] = std::move(root[srcPtr]);
+            root[Ptr(std::string(dst))] = std::move(root[srcPtr]);
 
             // 擦除旧数据的数据痕迹
             auto parentPtr = srcPtr.parent_pointer();
@@ -51,7 +46,15 @@ public:
         }
     }
 
-    inline static void mapPath(Base::container_t& root, Route const& route) { mapPath(root, route.src, route.dst); }
+    inline static void mapPath(Base::container_t& root, JsonNodeReMapper const& remapper) {
+        mapPath(root, remapper.src, remapper.dst);
+    }
+
+    inline static void mapPath(Base::container_t& root, std::span<JsonNodeReMapper const> remappers) {
+        for (auto const& remapper : remappers) {
+            mapPath(root, remapper);
+        }
+    }
 };
 
 } // namespace land::infra

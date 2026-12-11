@@ -3,7 +3,6 @@
 
 #include <memory>
 
-#include "ll/api/Versions.h"
 #include "ll/api/data/Version.h"
 #include "ll/api/event/EventBus.h"
 #include "ll/api/event/ListenerBase.h"
@@ -32,12 +31,40 @@
 #include "DevToolApp.h"
 #endif
 
+#ifdef PLAND_SCRIPTING
+#include "pland/scripting/ScriptingBootstrap.h"
+#endif
+
 namespace land {
 
+namespace {
+
+/// 作用域退出时执行回调, dismiss() 之后不再执行
+template <class F>
+class ScopeGuard {
+    F    mCallback;
+    bool mActive = true;
+
+public:
+    explicit ScopeGuard(F callback) : mCallback(std::move(callback)) {}
+    ~ScopeGuard() {
+        if (mActive) {
+            mCallback();
+        }
+    }
+
+    void dismiss() { mActive = false; }
+};
+
+} // namespace
 
 struct PLand::Impl {
-    ll::mod::NativeMod&                                      mSelf;
-    std::unique_ptr<ll::thread::ThreadPoolExecutor>          mThreadPoolExecutor{nullptr};
+    std::shared_ptr<ll::mod::NativeMod> mSelf;
+
+    /// 线程池。只由 destroyThreadPool() 显式销毁, 不随 Impl 析构自动销毁:
+    /// 析构链在 DLL 卸载路径 (FreeLibrary → DllMain → atexit) 上执行, 该路径持有 loader lock,
+    /// 而 join 工作线程要等线程退出, 线程退出 (LdrShutdownThread) 又要 loader lock, 二者互锁。
+    ll::thread::ThreadPoolExecutor*                          mThreadPoolExecutor{nullptr};
     std::unique_ptr<LandRegistry>                            mLandRegistry{nullptr};
     std::unique_ptr<internal::LandScheduler>                 mLandScheduler{nullptr};
     std::unique_ptr<internal::interceptor::EventInterceptor> mEventListener{nullptr};
@@ -54,7 +81,22 @@ struct PLand::Impl {
     std::unique_ptr<devtool::DevToolApp> mDevToolApp{nullptr};
 #endif
 
-    explicit Impl() : mSelf(*ll::mod::NativeMod::current()) {}
+#ifdef PLAND_SCRIPTING
+    std::unique_ptr<scripting::ScriptingBootstrap> mScriptingBootstrap{nullptr};
+#endif
+
+    explicit Impl() : mSelf(ll::mod::NativeMod::current()) {}
+
+    /// 销毁线程池并 join 工作线程, 幂等。
+    /// 只能在 DLL 卸载之前调用 (disable / load 失败清理), 否则会撞上 loader lock 死锁。
+    void destroyThreadPool() {
+        if (!mThreadPoolExecutor) {
+            return;
+        }
+        mThreadPoolExecutor->destroy(); // join 工作线程
+        delete mThreadPoolExecutor;     // impl 已由 destroy() 释放, 这里只释放外壳
+        mThreadPoolExecutor = nullptr;
+    }
 };
 
 bool ensureStableVersion() {
@@ -105,23 +147,41 @@ bool PLand::load() {
         return false;
     }
 
-    mImpl->mThreadPoolExecutor = std::make_unique<ll::thread::ThreadPoolExecutor>("PLand-ThreadPool", 4);
+    // 从这里开始建立运行期资源, 失败路径 (提前 return / 异常) 都要在 load 内就地拆除:
+    // 留给静态析构会落在 DLL 卸载路径的 loader lock 内, 那里 join 线程池会死锁。
+    auto rollback = ScopeGuard{[this] {
+#ifdef PLAND_SCRIPTING
+        mImpl->mScriptingBootstrap.reset();
+#endif
+        mImpl->mLandRegistry.reset(); // 停掉落盘协程: stop() 以 interrupt(true) 在调用线程就地 resume
+        mImpl->destroyThreadPool();
+    }};
 
-    try {
-        mImpl->mLandRegistry = std::make_unique<land::LandRegistry>(*this);
+    mImpl->mThreadPoolExecutor = new ll::thread::ThreadPoolExecutor{"PLand-ThreadPool", 4};
 
-        EconomySystem::getInstance().initialize();
-    } catch (std::exception const& exception) {
-        logger.error(exception.what());
-        mImpl->mThreadPoolExecutor->destroy(); // fix deadlock
-        return false;
+    mImpl->mLandRegistry = std::make_unique<land::LandRegistry>(*this);
+
+    EconomySystem::getInstance().initialize();
+
+#ifdef PLAND_SCRIPTING
+    logger.info("Initializing script engine...");
+    mImpl->mScriptingBootstrap = std::make_unique<scripting::ScriptingBootstrap>(getSelfShared());
+    if (auto e = mImpl->mScriptingBootstrap->initialize(); !e) {
+        e.error().log(logger);
+        return false; // rollback 就地拆除
     }
+    logger.info("Initializing script engine...done");
+    if (auto e = mImpl->mScriptingBootstrap->postPrivateEngineOnLoad(); !e) {
+        e.error().log(logger);
+    }
+#endif
 
 #ifdef PLAND_DEBUG
     logger.warn("Debug Mode");
     logger.setLevel(ll::io::LogLevel::Trace);
 #endif
 
+    rollback.dismiss();
     return true;
 }
 
@@ -163,19 +223,37 @@ bool PLand::enable() {
         mImpl->mDevToolApp = devtool::DevToolApp::make();
     }
 #endif
+#ifdef PLAND_SCRIPTING
+    if (auto e = mImpl->mScriptingBootstrap->postPrivateEngineOnEnable(); !e) {
+        e.error().log(getSelf().getLogger());
+    }
+#endif
 
     return true;
 }
 
 bool PLand::disable() {
+    auto& logger = mImpl->mSelf->getLogger();
+
 #ifdef LD_DEVTOOL
     if (ConfigProvider::isDevToolsEnabled()) {
         mImpl->mDevToolApp.reset();
     }
 #endif
+#ifdef PLAND_SCRIPTING
+    if (mImpl->mScriptingBootstrap) { // load 失败时已由 rollback 拆除
+        if (auto e = mImpl->mScriptingBootstrap->postPrivateEngineOnDisable(); !e) {
+            e.error().log(logger);
+        }
+        if (auto e = mImpl->mScriptingBootstrap->shutdown(); !e) {
+            e.error().log(logger);
+        }
+        mImpl->mScriptingBootstrap.reset();
+    }
+#endif
+
     ll::event::EventBus::getInstance().removeListener(mImpl->mConfigReloadListener);
 
-    auto& logger = mImpl->mSelf.getLogger();
     mImpl->mTelemetry.reset();
 
     mImpl->mServiceLocator.reset();
@@ -189,8 +267,7 @@ bool PLand::disable() {
     mImpl->mLandRegistry.reset();
 
     logger.debug("Destroying thread pool...");
-    mImpl->mThreadPoolExecutor->destroy();
-    mImpl->mThreadPoolExecutor.reset();
+    mImpl->destroyThreadPool();
     return true;
 }
 
@@ -203,7 +280,9 @@ PLand& PLand::getInstance() {
 
 PLand::PLand() : mImpl(std::make_unique<Impl>()) {}
 
-ll::mod::NativeMod&     PLand::getSelf() const { return mImpl->mSelf; }
+ll::mod::NativeMod&                 PLand::getSelf() const { return *mImpl->mSelf; }
+std::shared_ptr<ll::mod::NativeMod> PLand::getSelfShared() const { return mImpl->mSelf; }
+
 SelectorManager*        PLand::getSelectorManager() const { return mImpl->mSelectorManager.get(); }
 LandRegistry&           PLand::getLandRegistry() const { return *mImpl->mLandRegistry; }
 DrawHandleManager*      PLand::getDrawHandleManager() const { return mImpl->mDrawHandleManager.get(); }
@@ -212,7 +291,7 @@ bool                    PLand::loadConfig() {
     if (auto expected = ConfigProvider::load(getSelf().getConfigDir())) {
         return true;
     } else {
-        auto& logger = mImpl->mSelf.getLogger();
+        auto& logger = mImpl->mSelf->getLogger();
         expected.error().log(logger);
         return false;
     }
@@ -221,7 +300,7 @@ bool PLand::saveConfig() {
     if (auto expected = ConfigProvider::save(getSelf().getConfigDir())) {
         return true;
     } else {
-        auto& logger = mImpl->mSelf.getLogger();
+        auto& logger = mImpl->mSelf->getLogger();
         expected.error().log(logger);
         return false;
     }
@@ -241,6 +320,22 @@ void PLand::setDevToolVisible(bool visible) {
     }
 }
 #endif
+
+#ifdef PLAND_SCRIPTING
+scripting::ScriptingBootstrap& PLand::getScriptingBootstrap() { return *mImpl->mScriptingBootstrap; }
+void                           PLand::reloadScripting() {
+    auto& logger = getSelf().getLogger();
+    logger.info("Reloading script, please wait...");
+    auto& boot = getScriptingBootstrap();
+    if (auto ex = boot.reloadPrivateEngine(); !ex) {
+        logger.error("Failed to reload script.");
+        ex.error().log(logger);
+        return;
+    }
+    logger.info("done!");
+}
+#endif
+
 
 } // namespace land
 

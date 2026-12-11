@@ -126,6 +126,8 @@ struct LandContext {
     std::vector<LandID> mSubLandIDs{};                         // 子领地ID
 };
 
+
+namespace {
 STATIC_ASSERT_AGGREGATE(LandPermTable);
 STATIC_ASSERT_AGGREGATE(LandContext);
 template <typename T, typename I>
@@ -140,5 +142,5 @@ static_assert(
     AssertPosField<LandAABB, LandPos>,
     "If the field is changed, please update the data transformation rules accordingly."
 );
-
+} // namespace
 } // namespace land

@@ -5,17 +5,19 @@
 #include "ll/api/mod/NativeMod.h"
 
 
-namespace land {
-namespace service {
+namespace land::service {
 class ServiceLocator;
 }
-} // namespace land
 
-namespace ll {
-namespace thread {
+namespace ll::thread {
 class ThreadPoolExecutor;
 }
-} // namespace ll
+
+#ifdef PLAND_SCRIPTING
+namespace land::scripting {
+class ScriptingBootstrap;
+}
+#endif
 
 
 namespace land {
@@ -29,7 +31,8 @@ class PLand {
     PLand();
 
 public: /* private */
-    [[nodiscard]] ll::mod::NativeMod& getSelf() const;
+    [[nodiscard]] ll::mod::NativeMod&                 getSelf() const;
+    [[nodiscard]] std::shared_ptr<ll::mod::NativeMod> getSelfShared() const;
 
     bool load();
     bool enable();
@@ -55,6 +58,12 @@ public: /* public */
 #ifdef LD_DEVTOOL
     void setDevToolVisible(bool visible);
 #endif
+
+#ifdef PLAND_SCRIPTING
+    scripting::ScriptingBootstrap& getScriptingBootstrap();
+    void                           reloadScripting();
+#endif
+
 
 private:
     struct Impl;

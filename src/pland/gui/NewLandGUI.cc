@@ -94,7 +94,7 @@ void NewLandGUI::sendConfirmPrecinctsYRange(Player& player, std::string const& e
 
     ABSelector* abSelector{nullptr};
     if (abSelector = selector->as<ABSelector>(); !abSelector) {
-        // TODO: handle thirdparty AbstractSelector
+        // TODO: handle thirdparty ISelector
         return;
     }
 

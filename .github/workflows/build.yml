@@ -23,7 +23,10 @@ jobs:
               - '.github/workflows/build.yml'
               - 'src/**'
               - 'src-devtool/**'
+              - 'src-scripting/**'
+              - 'src-scripts/**'
               - 'xmake.lua'
+              - 'tsconfig.json'
 
   build:
     needs: changes
@@ -50,11 +53,15 @@ jobs:
           key: xmake-${{ hashFiles('xmake.lua') }}
           restore-keys: |
             xmake-
-  
+
       - name: Setup LLVM
         uses: ZhongRuoyu/setup-llvm@v0
         with:
           llvm-version: 22
+
+      - name: Install scripting deps
+        run: |
+          npm install -g typescript
 
       - run: |
           xmake repo -u
@@ -70,6 +77,15 @@ jobs:
           name: ${{ github.event.repository.name }}-windows-x64-${{ matrix.devtool == 'y' && 'devtool' || 'headless' }}-${{ github.sha }}
           path: |
             bin/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.repository.name }}-scripts-debug-bundle-${{ github.sha }}
+          include-hidden-files: true
+          path: |
+            build/.dist
+            build/.scriptc
+            src-scripts/
 
   build-gate:
     name: build-gate

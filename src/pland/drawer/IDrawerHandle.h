@@ -3,8 +3,9 @@
 #include "mc/deps/core/utility/optional_ref.h"
 #include "mc/deps/ecs/WeakEntityRef.h"
 #include "mc/world/level/dimension/DimensionType.h"
-#include "pland/Global.h"
 
+#include "GeoId.h"
+#include "pland/Global.h"
 
 class Player;
 
@@ -14,17 +15,6 @@ class Land;
 } // namespace land
 
 namespace land::drawer {
-
-
-struct GeoId {
-    uint64 value{0};
-
-    constexpr      operator bool() const { return value != 0; }
-    constexpr bool operator==(GeoId const& other) const { return value == other.value; }
-
-    GeoId() = default;
-    explicit GeoId(uint64 v) : value(v) {}
-};
 
 class IDrawerHandle {
 protected:

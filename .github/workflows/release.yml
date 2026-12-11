@@ -32,6 +32,10 @@ jobs:
         with:
           llvm-version: 22
 
+      - name: Install scripting deps
+        run: |
+          npm install -g typescript
+
       - run: |
           xmake repo -u
 
@@ -46,6 +50,15 @@ jobs:
           name: ${{ github.event.repository.name }}-windows-x64-${{ matrix.devtool == 'y' && 'devtool' || 'headless' }}-${{ github.sha }}
           path: |
             bin/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.repository.name }}-scripts-debug-bundle-${{ github.sha }}
+          include-hidden-files: true
+          path: |
+            build/.dist
+            build/.scriptc
+            src-scripts/
 
   update-release-notes:
     outputs:
@@ -64,9 +77,6 @@ jobs:
           body: |-
             ${{ steps.extract-release-notes.outputs.release_notes }}
 
-            | File | SHA256 |
-            | ---- | ------ |
-
   upload-to-release:
     needs:
       - build
@@ -76,11 +86,14 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        devtool: ["y", "n"]
+        include:
+          - variant: windows-x64-devtool
+          - variant: windows-x64-headless
+          - variant: scripts-debug-bundle
     env:
-      FinalName: ${{ github.event.repository.name }}-windows-x64-${{ matrix.devtool == 'y' && 'devtool' || 'headless' }}
-      ArtifactName: ${{ github.event.repository.name }}-windows-x64-${{ matrix.devtool == 'y' && 'devtool' || 'headless' }}-${{ github.sha }}
-    name: upload-to-release-${{ matrix.devtool == 'y' && 'devtool' || 'headless' }}
+      FinalName: ${{ github.event.repository.name }}-${{ matrix.variant }}
+      ArtifactName: ${{ github.event.repository.name }}-${{ matrix.variant }}-${{ github.sha }}
+    name: upload-to-release-${{ matrix.variant }}
     steps:
       - run: |
           echo "FinalName: ${{ env.FinalName }}"
@@ -97,17 +110,11 @@ jobs:
           cp CHANGELOG.md README.md LICENSE artifact/
 
       - run: |
-          zip -r ../${{ env.FinalName }}.zip *
+          zip -r ../${{ env.FinalName }}.zip .
         working-directory: artifact
-
-      - id: calculate-sha256-core
-        run: |
-          echo sha256=$(sha256sum ${{ env.FinalName }}.zip | awk '{print $1}') >> $GITHUB_OUTPUT
 
       - uses: softprops/action-gh-release@v1
         with:
           append_body: true
-          body: |-
-            | ${{ env.FinalName }}.zip | ${{ steps.calculate-sha256-core.outputs.sha256 }} |
           files: |
             ${{ env.FinalName }}.zip
