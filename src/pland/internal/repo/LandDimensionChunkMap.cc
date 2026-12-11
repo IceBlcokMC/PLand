@@ -1,5 +1,4 @@
 #include "LandDimensionChunkMap.h"
-#include "BidirectionalMap.h"
 #include "ChunkEncoder.h"
 
 #include "pland/land/Land.h"
@@ -14,14 +13,14 @@ bool LandDimensionChunkMap::hasChunk(LandDimid dimid, ChunkID chunkid) const {
     if (!mMap.contains(dimid)) {
         return false;
     }
-    return mMap.at(dimid).has_key(chunkid);
+    return mMap.at(dimid).contains_key(chunkid);
 }
 
 bool LandDimensionChunkMap::hasLand(LandDimid dimid, LandID landid) const {
     if (!mMap.contains(dimid)) {
         return false;
     }
-    return mMap.at(dimid).has_value(landid);
+    return mMap.at(dimid).contains_value(landid);
 }
 
 LandDimensionChunkMap::LandSet const* LandDimensionChunkMap::queryLand(LandDimid dimId, ChunkID chunkId) const {
@@ -89,7 +88,7 @@ void LandDimensionChunkMap::removeLand(std::shared_ptr<Land> const& land) {
 
     auto chunkSet = *chunkSetPtr;
     for (auto chunkId : chunkSet) {
-        dim.erase_value(chunkId, landId);
+        dim.erase(chunkId, landId);
     }
 }
 

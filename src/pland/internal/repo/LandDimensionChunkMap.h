@@ -1,8 +1,7 @@
 #pragma once
-#include "BidirectionalMap.h"
 #include "ChunkEncoder.h"
-
 #include "pland/Global.h"
+#include "pland/internal/BiMultimap.h"
 
 #include "absl/container/flat_hash_map.h"
 
@@ -23,13 +22,12 @@ namespace land::internal {
  */
 class LandDimensionChunkMap {
 public:
-    // TODO: BidirectionalMap 已废弃，迁移到 BiMultimap
-    using TypedBidirectionalMap = BidirectionalMap<ChunkID, LandID>; // 区块 --> 领地
+    using ChunkMap = BiMultimap<ChunkID, LandID>; // 区块 --> 领地
 
-    using DimensionMap = absl::flat_hash_map<LandDimid, TypedBidirectionalMap>;
+    using DimensionMap = absl::flat_hash_map<LandDimid, ChunkMap>;
 
-    using ChunkSet = TypedBidirectionalMap::KeysSet;
-    using LandSet  = TypedBidirectionalMap::ValuesSet;
+    using ChunkSet = ChunkMap::key_set_t;
+    using LandSet  = ChunkMap::value_set_t;
 
 public:
     LandDimensionChunkMap();
