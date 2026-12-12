@@ -35,6 +35,15 @@ decltype(Modules::kScriptPlayer) Modules::kScriptPlayer = //
         .prop_readonly("xuid", &Player::getXuid)
         .prop_readonly("isOperator", &Player::isOperator)
         .prop_readonly("uuid", [](Player* player) { return player->getUuid().asString(); })
+        .prop_readonly("isSurvival", &Player::isSurvival)
+        .prop_readonly("isAdventure", &Player::isAdventure)
+        .prop_readonly("isCreative", &Player::isCreative)
+        .prop_readonly("isSpectator", &Player::isSpectator)
+
+        .prop_readonly("isFlying", &Player::isFlying)
+        .prop_readonly("isSneaking", &Player::isSneaking)
+        .prop_readonly("isSleeping", &Player::isSleeping)
+
         .method(
             "sendMessage",
             [](jspp::InstancePayload& payload, jspp::Arguments const& args) -> jspp::Local<jspp::Value> {
