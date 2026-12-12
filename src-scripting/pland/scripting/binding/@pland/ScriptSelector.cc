@@ -125,7 +125,7 @@ public:
 } // namespace
 
 decltype(Modules::kScriptAbstractSelector) Modules::kScriptAbstractSelector = //
-    jspp::binding::defClass<ScriptAbstractSelector>("ISelector")
+    jspp::binding::defClass<ScriptAbstractSelector, std::shared_ptr<ScriptAbstractSelector>>("ISelector")
         .implements<SelectorBase>()
         .implements<ISelector>()
         .ctor<Player&>()
@@ -140,7 +140,7 @@ decltype(Modules::kScriptAbstractSelector) Modules::kScriptAbstractSelector = //
         .build();
 
 decltype(Modules::kScriptTwoPointSelector) Modules::kScriptTwoPointSelector = //
-    jspp::binding::defClass<ScriptTwoPointSelector>("TwoPointSelector")
+    jspp::binding::defClass<ScriptTwoPointSelector, std::shared_ptr<ScriptTwoPointSelector>>("TwoPointSelector")
         .implements<TwoPointSelector>()
         .implements<SelectorBase>()
         .implements<ISelector>()
