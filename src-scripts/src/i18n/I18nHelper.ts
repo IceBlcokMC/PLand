@@ -1,5 +1,5 @@
 import { LandOwnershipKind, LandType, LeaseState } from "@pland";
-import { tr, trl } from "./i18n.js";
+import { tr, trl } from "./I18n.js";
 import { I18n } from "@levilamina";
 
 export function trOwnershipKind(kind: LandOwnershipKind, localeCode = I18n.defaultLocaleCode) {

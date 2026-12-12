@@ -1,7 +1,7 @@
 import { CommandHandle, CommandRegistrar, logger, CommandParamKind, PlayerInfo } from "@levilamina";
 import { CommandOutput, CommandOriginType } from "@minecraft";
 import { LandRegistry } from "@pland";
-import { tr } from "../../i18n/i18n.js";
+import { tr } from "../../i18n/I18n.js";
 
 export default function initAdminSubCommand(cmd: CommandHandle) {
     const adminOperationName = "pland-admin-operation";

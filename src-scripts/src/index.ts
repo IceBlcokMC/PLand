@@ -1,6 +1,6 @@
 import { logger } from "@levilamina";
-import { initI18n, tr } from "./i18n/i18n.js";
-import initCommands from "./commands/commands.js";
+import { initI18n, tr } from "./i18n/I18n.js";
+import registerAllSubCommands from "./commands/CommandRegistrar.js";
 
 export default class Entry implements PluginEntry {
     constructor() {}
@@ -13,7 +13,7 @@ export default class Entry implements PluginEntry {
     }
 
     onEnable() {
-        initCommands();
+        registerAllSubCommands();
         logger.debug(tr("debug.enable.command.registered"));
     }
 

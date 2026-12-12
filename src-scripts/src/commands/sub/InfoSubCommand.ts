@@ -1,9 +1,9 @@
 import { CommandParamKind, CommandRegistrar, type CommandHandle } from "@levilamina";
 import { Player, type CommandOutput } from "@minecraft";
 import { INVALID_LAND_ID, Land, LandRegistry, type LandID } from "@pland";
-import { tr } from "../../i18n/i18n.js";
-import { trLandType, trLeaseState, trOwnershipKind } from "../../i18n/helper.js";
-import { formatDate, newDateFromNativeTimestamp } from "../../utils.js";
+import { tr } from "../../i18n/I18n.js";
+import { trLandType, trLeaseState, trOwnershipKind } from "../../i18n/I18nHelper.js";
+import { formatDate, newDateFromNativeTimestamp } from "../../GlobalUtils.js";
 
 enum InfoType {
     Base = 0, // 基础信息

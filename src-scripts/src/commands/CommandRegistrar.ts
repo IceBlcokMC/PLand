@@ -1,8 +1,8 @@
 import { CommandRegistrar } from "@levilamina";
-import initAdminSubCommand from "./sub/admin.js";
-import initInfoSubCommand from "./sub/info.js";
+import initAdminSubCommand from "./sub/AdminSubCommand.js";
+import initInfoSubCommand from "./sub/InfoSubCommand.js";
 
-export default function initCommands() {
+export default function registerAllSubCommands() {
     const cmd = CommandRegistrar.getOrCreateCommand("pland");
 
     initAdminSubCommand(cmd);
