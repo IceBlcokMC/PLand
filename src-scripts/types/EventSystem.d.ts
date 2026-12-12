@@ -1,6 +1,84 @@
-import type { CancellableMixin, Event } from "@levilamina";
+import type {
+    CancellableMixin,
+    Event,
+    PlayerChatEvent,
+    PlayerDieEvent,
+    PlayerDisconnectEvent,
+    PlayerJoinEvent,
+    PlayerRespawnEvent,
+} from "@levilamina";
 import type { Player } from "@minecraft";
-import type { _EventMap } from "@pland";
+import type {
+    ScriptEvent,
+    ConfigReloadEvent,
+    LandRecycleEvent,
+    LandResizedEvent,
+    LandStateChangedEvent,
+    MemberChangedEvent,
+    MembersClearedEvent,
+    OwnerChangedEvent,
+    LandOwnershipChangedEvent,
+    LandRefundFailedEvent,
+    PlayerApplyLandRangeChangeBeforeEvent,
+    PlayerApplyLandRangeChangeAfterEvent,
+    PlayerBuyLandBeforeEvent,
+    PlayerBuyLandAfterEvent,
+    PlayerChangeLandMemberBeforeEvent,
+    PlayerChangeLandMemberAfterEvent,
+    PlayerChangeLandNameBeforeEvent,
+    PlayerChangeLandNameAfterEvent,
+    PlayerDeleteLandBeforeEvent,
+    PlayerDeleteLandAfterEvent,
+    PlayerLeaseLandEvent,
+    PlayerEnterLandEvent,
+    PlayerLeaveLandEvent,
+    PlayerRenewLandEvent,
+    PlayerRequestChangeLandRangeBeforeEvent,
+    PlayerRequestChangeLandRangeAfterEvent,
+    PlayerRequestCreateLandEvent,
+    PlayerTransferLandBeforeEvent,
+    PlayerTransferLandAfterEvent,
+} from "@pland";
+
+declare type _EventMapping = {
+    // minecraft
+    ["PlayerJoinEvent"]: PlayerJoinEvent;
+    ["PlayerDisconnectEvent"]: PlayerDisconnectEvent;
+    ["PlayerDieEvent"]: PlayerDieEvent;
+    ["PlayerRespawnEvent"]: PlayerRespawnEvent;
+    ["PlayerChatEvent"]: PlayerChatEvent;
+
+    // land
+    ["ScriptEvent"]: ScriptEvent;
+    ["ConfigReloadEvent"]: ConfigReloadEvent;
+    ["LandRecycleEvent"]: LandRecycleEvent;
+    ["LandResizedEvent"]: LandResizedEvent;
+    ["LandStateChangedEvent"]: LandStateChangedEvent;
+    ["MemberChangedEvent"]: MemberChangedEvent;
+    ["MembersClearedEvent"]: MembersClearedEvent;
+    ["OwnerChangedEvent"]: OwnerChangedEvent;
+    ["LandOwnershipChangedEvent"]: LandOwnershipChangedEvent;
+    ["LandRefundFailedEvent"]: LandRefundFailedEvent;
+    ["PlayerApplyLandRangeChangeBeforeEvent"]: PlayerApplyLandRangeChangeBeforeEvent;
+    ["PlayerApplyLandRangeChangeAfterEvent"]: PlayerApplyLandRangeChangeAfterEvent;
+    ["PlayerBuyLandBeforeEvent"]: PlayerBuyLandBeforeEvent;
+    ["PlayerBuyLandAfterEvent"]: PlayerBuyLandAfterEvent;
+    ["PlayerChangeLandMemberBeforeEvent"]: PlayerChangeLandMemberBeforeEvent;
+    ["PlayerChangeLandMemberAfterEvent"]: PlayerChangeLandMemberAfterEvent;
+    ["PlayerChangeLandNameBeforeEvent"]: PlayerChangeLandNameBeforeEvent;
+    ["PlayerChangeLandNameAfterEvent"]: PlayerChangeLandNameAfterEvent;
+    ["PlayerDeleteLandBeforeEvent"]: PlayerDeleteLandBeforeEvent;
+    ["PlayerDeleteLandAfterEvent"]: PlayerDeleteLandAfterEvent;
+    ["PlayerLeaseLandEvent"]: PlayerLeaseLandEvent;
+    ["PlayerEnterLandEvent"]: PlayerEnterLandEvent;
+    ["PlayerLeaveLandEvent"]: PlayerLeaveLandEvent;
+    ["PlayerRenewLandEvent"]: PlayerRenewLandEvent;
+    ["PlayerRequestChangeLandRangeBeforeEvent"]: PlayerRequestChangeLandRangeBeforeEvent;
+    ["PlayerRequestChangeLandRangeAfterEvent"]: PlayerRequestChangeLandRangeAfterEvent;
+    ["PlayerRequestCreateLandEvent"]: PlayerRequestCreateLandEvent;
+    ["PlayerTransferLandBeforeEvent"]: PlayerTransferLandBeforeEvent;
+    ["PlayerTransferLandAfterEvent"]: PlayerTransferLandAfterEvent;
+};
 
 declare module "@levilamina" {
     export class Event {
@@ -33,9 +111,9 @@ declare module "@levilamina" {
     }
 
     interface EventBusAPI {
-        subscribe<T extends keyof _EventMap>(
+        subscribe<T extends keyof _EventMapping>(
             eventName: T,
-            callback: Listener<_EventMap[T]>,
+            callback: Listener<_EventMapping[T]>,
             priority?: EventPriority,
         ): optional<ListenerId>;
 
@@ -47,41 +125,45 @@ declare module "@levilamina" {
     }
 
     export const eventBus: EventBusAPI;
+
+    export class PlayerJoinEvent extends Event implements CancellableMixin {
+        private constructor();
+
+        readonly isCancelled: boolean;
+        setCancelled(cancelled: boolean): void;
+        cancel(): void;
+
+        readonly player: Player;
+    }
+    export class PlayerDisconnectEvent extends Event {
+        private constructor();
+
+        readonly player: Player;
+    }
+    export class PlayerDieEvent extends Event {
+        private constructor();
+
+        readonly player: Player;
+    }
+    export class PlayerRespawnEvent extends Event {
+        private constructor();
+
+        readonly player: Player;
+    }
+    export class PlayerChatEvent extends Event implements CancellableMixin {
+        private constructor();
+
+        readonly isCancelled: boolean;
+        setCancelled(cancelled: boolean): void;
+        cancel(): void;
+
+        readonly player: Player;
+
+        message: string;
+    }
 }
 
 declare module "@pland" {
-    export type _EventMap = {
-        ["ScriptEvent"]: ScriptEvent;
-        ["ConfigReloadEvent"]: ConfigReloadEvent;
-        ["LandRecycleEvent"]: LandRecycleEvent;
-        ["LandResizedEvent"]: LandResizedEvent;
-        ["LandStateChangedEvent"]: LandStateChangedEvent;
-        ["MemberChangedEvent"]: MemberChangedEvent;
-        ["MembersClearedEvent"]: MembersClearedEvent;
-        ["OwnerChangedEvent"]: OwnerChangedEvent;
-        ["LandOwnershipChangedEvent"]: LandOwnershipChangedEvent;
-        ["LandRefundFailedEvent"]: LandRefundFailedEvent;
-        ["PlayerApplyLandRangeChangeBeforeEvent"]: PlayerApplyLandRangeChangeBeforeEvent;
-        ["PlayerApplyLandRangeChangeAfterEvent"]: PlayerApplyLandRangeChangeAfterEvent;
-        ["PlayerBuyLandBeforeEvent"]: PlayerBuyLandBeforeEvent;
-        ["PlayerBuyLandAfterEvent"]: PlayerBuyLandAfterEvent;
-        ["PlayerChangeLandMemberBeforeEvent"]: PlayerChangeLandMemberBeforeEvent;
-        ["PlayerChangeLandMemberAfterEvent"]: PlayerChangeLandMemberAfterEvent;
-        ["PlayerChangeLandNameBeforeEvent"]: PlayerChangeLandNameBeforeEvent;
-        ["PlayerChangeLandNameAfterEvent"]: PlayerChangeLandNameAfterEvent;
-        ["PlayerDeleteLandBeforeEvent"]: PlayerDeleteLandBeforeEvent;
-        ["PlayerDeleteLandAfterEvent"]: PlayerDeleteLandAfterEvent;
-        ["PlayerLeaseLandEvent"]: PlayerLeaseLandEvent;
-        ["PlayerEnterLandEvent"]: PlayerEnterLandEvent;
-        ["PlayerLeaveLandEvent"]: PlayerLeaveLandEvent;
-        ["PlayerRenewLandEvent"]: PlayerRenewLandEvent;
-        ["PlayerRequestChangeLandRangeBeforeEvent"]: PlayerRequestChangeLandRangeBeforeEvent;
-        ["PlayerRequestChangeLandRangeAfterEvent"]: PlayerRequestChangeLandRangeAfterEvent;
-        ["PlayerRequestCreateLandEvent"]: PlayerRequestCreateLandEvent;
-        ["PlayerTransferLandBeforeEvent"]: PlayerTransferLandBeforeEvent;
-        ["PlayerTransferLandAfterEvent"]: PlayerTransferLandAfterEvent;
-    };
-
     /**
      * 脚本事件(用于脚本引擎之间的通信)
      * @note 此事件基于 structuredClone 进行分发载荷，每个引擎访问 data 得到的均为副本
@@ -221,10 +303,7 @@ declare module "@pland" {
      * 玩家申请调整领地范围事件(结算前)
      * @note 此事件可取消，取消后将中止本次范围调整
      */
-    export class PlayerApplyLandRangeChangeBeforeEvent
-        extends Event
-        implements LandEventMixin, CancellableMixin
-    {
+    export class PlayerApplyLandRangeChangeBeforeEvent extends Event implements LandEventMixin, CancellableMixin {
         private constructor();
 
         readonly isCancelled: boolean;

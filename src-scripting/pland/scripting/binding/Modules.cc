@@ -40,6 +40,11 @@ jspp::ModuleMeta const& Modules::getLeviLaminaModule() {
                                     .export_class(kScriptEventBus)
                                     .export_enum(kScriptEventPriority)
                                     .export_class(kScriptEvent)
+                                    .export_class(kScriptPlayerJoinEvent)
+                                    .export_class(kScriptPlayerDisconnectEvent)
+                                    .export_class(kScriptPlayerDieEvent)
+                                    .export_class(kScriptPlayerRespawnEvent)
+                                    .export_class(kScriptPlayerChatEvent)
                                     .build();
     return m;
 }

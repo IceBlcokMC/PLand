@@ -15,6 +15,14 @@
 #include "pland/land/Land.h"
 #include "pland/reflect/TypeName.h"
 
+// minecraft events
+#include "ll/api/event/player/PlayerChatEvent.h"
+#include "ll/api/event/player/PlayerDieEvent.h"
+#include "ll/api/event/player/PlayerDisconnectEvent.h"
+#include "ll/api/event/player/PlayerJoinEvent.h"
+#include "ll/api/event/player/PlayerRespawnEvent.h"
+
+/// land events
 #include "pland/events/domain/ConfigReloadEvent.h"
 #include "pland/events/domain/LandOwnershipChangedEvent.h"
 #include "pland/events/domain/LandRecycleEvent.h"
@@ -199,6 +207,14 @@ using namespace jspp;
 
 /// 脚本可监听的事件
 using ListenableEvent = std::tuple<
+    // minecraft
+    ll::event::PlayerJoinEvent,
+    ll::event::PlayerDisconnectEvent,
+    ll::event::PlayerDieEvent,
+    ll::event::PlayerRespawnEvent,
+    ll::event::PlayerChatEvent,
+
+    // land
     channel::ScriptEvent,
     event::ConfigReloadEvent,
     event::LandRecycleEvent,
@@ -363,9 +379,6 @@ decltype(Modules::kScriptEvent) Modules::kScriptEvent = //
         .method("getId", [](ll::event::Event& self) -> std::string { return self.getId().name; })
         .build();
 
-
-// impl @pland -------------------------------------------------------------------
-
 namespace {
 
 template <typename T>
@@ -408,6 +421,30 @@ auto defEventClass() {
 }
 
 } // namespace
+
+decltype(Modules::kScriptPlayerJoinEvent) Modules::kScriptPlayerJoinEvent = //
+    defEventClass<ll::event::PlayerJoinEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerDisconnectEvent) Modules::kScriptPlayerDisconnectEvent = //
+    defEventClass<ll::event::PlayerDisconnectEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerDieEvent) Modules::kScriptPlayerDieEvent = //
+    defEventClass<ll::event::PlayerDieEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerRespawnEvent) Modules::kScriptPlayerRespawnEvent = //
+    defEventClass<ll::event::PlayerRespawnEvent>().ctor(nullptr).build();
+
+decltype(Modules::kScriptPlayerChatEvent) Modules::kScriptPlayerChatEvent = //
+    defEventClass<ll::event::PlayerChatEvent>()
+        .ctor(nullptr)
+        .prop(
+            "message",
+            &ll::event::PlayerChatEvent::message, // copy
+            [](ll::event::PlayerChatEvent& self, std::string_view msg) { self.message() = msg; }
+        )
+        .build();
+
+// impl @pland -------------------------------------------------------------------
 
 // script
 

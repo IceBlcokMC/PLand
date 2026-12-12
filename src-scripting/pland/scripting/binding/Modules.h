@@ -40,9 +40,14 @@ struct Modules {
     static jspp::ClassMeta const kScriptLogger;
     static jspp::EnumMeta const  kScriptLogLevel;
     static jspp::ClassMeta const kScriptI18n;
-    static jspp::ClassMeta const kScriptEventBus;      // impl in ScriptEventImpl.cc
-    static jspp::EnumMeta const  kScriptEventPriority; // impl in ScriptEventImpl.cc
-    static jspp::ClassMeta const kScriptEvent;         // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptEventBus;              // impl in ScriptEventImpl.cc
+    static jspp::EnumMeta const  kScriptEventPriority;         // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptEvent;                 // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerJoinEvent;       // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerDisconnectEvent; // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerDieEvent;        // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerRespawnEvent;    // impl in ScriptEventImpl.cc
+    static jspp::ClassMeta const kScriptPlayerChatEvent;       // impl in ScriptEventImpl.cc
 
     // @pland
     static jspp::ClassMeta const kScriptLandRegistry;
