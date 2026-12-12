@@ -84,7 +84,7 @@ scripting 支持热重载，您可以使用 `ll reload <name>` 命令重载脚�
 
 ### 参考项目
 
-PLand 项目下的 `tests/test-pland-script` 目录
+- [领地飞行](/tests/test-pland-script/index.js)
 
 ## TypeScript 支持
 
