@@ -10,7 +10,7 @@ add_requires("levibuildscript")
 add_requires("ilistenattentively 0.18.0")
 
 -- IceBlockMC
-add_requires("ll-bstats 26.60.0")
+add_requires("ll-bstats 26.60.2")
 add_requires("economy_bridge 26.60.0")
 
 -- xmake

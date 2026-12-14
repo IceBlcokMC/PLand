@@ -208,7 +208,9 @@ bool PLand::enable() {
             EconomySystem::getInstance().reload();
 
             if (ConfigProvider::isTelemetryEnabled()) {
-                mImpl->mTelemetry->launch(getThreadPool());
+                if (!mImpl->mTelemetry->isRunning()) {
+                    mImpl->mTelemetry->launch(getThreadPool()); // relaunch telemetry
+                }
             } else {
                 mImpl->mTelemetry->shutdown();
             }
