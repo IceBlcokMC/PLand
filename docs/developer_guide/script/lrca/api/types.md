@@ -16,6 +16,7 @@
 
 - `landId : Integer` — 领地数据库唯一 ID。**领地不存在时**，查询类函数通常返回空值/默认值（空字符串、`-1`、空数组、`false` 等），具体见各函数描述。
 - **FfiProtocol 类型函数**：返回值需要 `JSON.parse` 后判断 `ok` 字段；TS 封装层已用 `Expected` 类包装。
+- 本板块各页描述 `ll.imports` 原始接口；ESM / CJS 封装层对个别返回值做了转换，如 `LandRegistry.getLand` 未找到时返回 `null` 而非 `-1`。
 
 :::
 
@@ -61,5 +62,5 @@ interface FfiProtocol<T> extends FfiSuccess<T> | FfiError {}
 | <Badge type="warning" text="deprecated" />  | 已废弃，不建议使用(接口可能在将来被移除)。        |
 | <Badge type="warning" text="performance" /> | 此接口可能影响性能，请谨慎使用。                  |
 
-:::warning 对于标记废弃的接口，PLand 可能会在未来版本中移除它，请尽快迁移到新的接口。
+:::warning 废弃接口不保证长期兼容性，随时可能移除，请尽快迁移到替代接口。
 :::

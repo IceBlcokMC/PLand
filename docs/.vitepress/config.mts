@@ -43,14 +43,14 @@ export default withMermaid(
         {
           text: "开发者指南",
           items: [
+            { text: "概览", link: "/developer_guide/index.md" },
             {
               text: "C++ 原生开发",
               collapsed: false,
               items: [
-                { text: "快速开始", link: "/developer_guide/QuickStart.md" },
-                { text: "环境配置", link: "/developer_guide/RequireSDK.md" },
-                { text: "接口指南", link: "/developer_guide/LDAPI.md" },
-                { text: "事件定义", link: "/developer_guide/Event.md" },
+                { text: "快速开始", link: "/developer_guide/cpp/quickstart.md" },
+                { text: "接口指南", link: "/developer_guide/cpp/api.md" },
+                { text: "事件定义", link: "/developer_guide/cpp/events.md" },
               ],
             },
             {

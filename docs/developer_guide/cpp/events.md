@@ -1,25 +1,22 @@
-# Event & 领地事件
+# 事件定义
 
-PLand 通过 **LeviLamina 的事件系统**向附属插件暴露领地事件，你可以监听这些事件来实现自己的功能（例如：玩家买地时发消息、领地转让时通知管理员等）。
+PLand 通过 LeviLamina 的事件系统向附属插件暴露领地事件。监听这些事件可以实现自己的功能，例如玩家买地时发送消息、领地转让时通知管理员。
 
 ## 核心概念
 
 ::: tip 事件分为 `Before` 和 `After` 两个阶段
 
-- `Before` 阶段：事件触发 **前**，可以通过 `ev.cancel()` 取消事件
-- `After` 阶段：事件触发 **后**，无法取消
+- `Before` 阶段：操作执行 **前**，可取消事件通过 `ev.cancel()` 阻止该操作
+- `After` 阶段：操作执行 **后**，无法取消
   :::
 
 ::: tip 命名规则
-`事件名` + `Before` / `After` + `Event`  
+`事件名` + `Before` / `After` + `Event`
 例如: `PlayerBuyLandBeforeEvent`、`PlayerBuyLandAfterEvent`
 :::
 
 ::: tip 事件触发顺序
 `预检查` -> `Before` -> `处理内容` -> `After`
-:::
-
-::: warning 非必要请不要修改事件 `const` 修饰的成员，除非你知道你在做什么。
 :::
 
 ## 事件一览
@@ -73,7 +70,6 @@ PLand 通过 **LeviLamina 的事件系统**向附属插件暴露领地事件，�
 
 ::: tip 提示
 
-- `Before` 事件可以在触发前阻止操作（如阻止购买、阻止删除等）
 - 领域事件与 `PlayerXxxAfterEvent` 可通过 `ev.land()` 获取领地对象（`std::shared_ptr<Land>`）
   :::
 

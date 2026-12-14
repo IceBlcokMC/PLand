@@ -1,155 +1,180 @@
-# PLand - Scripting 子系统 <badge type="tip" text="实验性(开发中)" />
+# Scripting 概览 <Badge type="warning" text="实验性" />
 
-PLand 的 Scripting 子系统是 PLand 内建的一套脚本系统，它基于 QuickJs 实现，提供了一套精简的脚本运行时和API，用于在 PLand 中实现一些简单给逻辑扩展。
+Scripting 是 PLand 内置的脚本运行时，基于 QuickJS 实现，用于编写领地相关的轻量扩展。PLand 自身的部分功能也由该运行时中的内置脚本实现，社区脚本与内置脚本使用相同的 API。
 
-:::info 下文将 PLand Scripting 简称为 Scripting
-:::
+Scripting 不是通用脚本系统，不提供完整的游戏引擎能力；需要操作游戏内实体、方块等对象时，使用基于 [LegacyScriptEngine](/developer_guide/script/lrca/index) 的脚本。
 
-## 前置须知
+## 快速开始：编写一个领地内飞行扩展
 
-:::warning Scripting 的定位不是一个完整的通用脚本系统，而是服务于修改、定制、扩展 PLand 领地功能的轻量级脚本系统, 如果您需要更强的游戏引擎功能，请考虑基于社区的 [`LSE 引擎`](../lrca/index.md) 进行开发
-:::
+本节从零编写一个 Scripting 插件：玩家进入领地时自动获得飞行能力，离开领地或断开连接后收回。
 
-Scripting 分为两种运行策略：
+### 创建插件目录
 
-A: PLand Private Scripting, 私有脚本, 它负责领地的脚本业务，混合辅助 C++ 层，实现完整的领地功能。  
-B: Community Scripting, 社区脚本, 享受相同的 API，可以按需扩展功能，与 Private Scripting 无本质区别。
+在加载器的 `plugins` 目录下创建文件夹 `land-fly`，包含 `manifest.json` 和 `index.js` 两个文件。
 
-## 快速开始
-
-Scripting 为社区脚本注册了一个加载器类型，您可以在 `manifest.json` 中指定类型为 `pland-script` 并添加依赖，即可在 PLand 中运行您的脚本。
-
-### manifest.json
+`manifest.json` 声明插件信息，`type` 为 `pland-script` 表示该插件交给 PLand 的 Scripting 加载：
 
 ```json
 {
-  "name": "test-pland-script", // 您的脚本插件名称
-  "entry": "index.js", // 脚本入口文件
-  "version": "0.0.0", // 插件版本
-  "type": "pland-script", // 插件类型
-  "dependencies": [
-    {
-      // 声明依赖, 如果缺失此项配置，可能导致您的脚本先于
-      //  PLand 被加载器尝试加载，但由于找不到 pland-scritp 类型而加载失败
-      "name": "PLand"
-    }
-  ]
+    "name": "land-fly",
+    "entry": "index.js",
+    "version": "0.0.0",
+    "type": "pland-script",
+    "dependencies": [
+        {
+            // 缺少依赖声明时，脚本可能先于 PLand 加载并失败
+            "name": "PLand"
+        }
+    ]
 }
 ```
 
-### index.js
+### 插件骨架
 
-scripting 要求每个脚本插件的入口文件必须是一个模块，并且默认导出一个类，该类必须实现以下三个方法：
+`index.js` 是入口模块，默认导出一个实现生命周期钩子的类：
 
 ```js
-import { log } from "@runtime"; // 导入 runtime 模块
+import { logger } from "@levilamina";
 
 export default class Entry {
   onLoad() {
-    // 当脚本插件被加载时调用
-    log("onLoad called, test-pland-script");
+    logger.info("land-fly loaded");
   }
 
   onEnable() {
-    // 当脚本插件被启用时调用
-    log("onEnable called, test-pland-script");
+    logger.info("land-fly enabled");
   }
 
   onDisable() {
-    // 当脚本插件被禁用时调用
-    log("onDisable called, test-pland-script");
+    logger.info("land-fly disabled");
   }
 }
 ```
 
-这3个方法作为脚本插件的生命周期钩子，您可以在此根据需求编写您的业务逻辑。
-
-:::warning 时序要求: 在 onEnable 之前，您不应该访问 `@minecraft`、`@pland` 模块，您需要等待 onEnable 调用之后再注册事件、命令等
+:::warning 时序要求
+`onEnable` 之前不应访问 `@minecraft`、`@pland` 模块；事件、命令等的注册在 `onEnable` 调用之后进行。
 :::
 
-:::tip 如果您需要访问入口文件导出的类实例，您可以通过 `@runtime` 模块的 `self` 方法获取实例
+### 实现领地内飞行
+
+在 `onEnable` 中订阅领地事件。完整代码如下：
+
+```js
+import { eventBus, logger } from "@levilamina";
+import { AbilitiesIndex } from "@minecraft";
+import { LandRegistry, LandRole } from "@pland";
+
+// 由本插件开启飞行的玩家
+const flying = new Set();
+
+function grantFly(ev) {
+  // 已有飞行能力的玩家（如创造模式）不做处理
+  if (ev.player.canUseAbility(AbilitiesIndex.MayFly)) {
+    return;
+  }
+
+  const land = LandRegistry.getLandById(ev.landId);
+  if (!land) {
+    return;
+  }
+
+  // 只给管理员、主人、成员开启飞行；非成员与非玩家实体（Actor）跳过
+  if (land.getEffectiveRole(ev.player.uuid) === LandRole.Actor) {
+    return;
+  }
+
+  ev.player.setAbility(AbilitiesIndex.MayFly, true);
+  flying.add(ev.player.uuid);
+  ev.player.sendMessage("进入领地，你可以飞行了");
+}
+
+function revokeFly(player) {
+  // 仅在生存 / 冒险模式下收回
+  if (flying.has(player.uuid) && (player.isSurvival || player.isAdventure)) {
+    player.setAbility(AbilitiesIndex.MayFly, false);
+    flying.delete(player.uuid);
+    player.sendMessage("离开领地，飞行能力已收回");
+  }
+}
+
+export default class Entry {
+  onLoad() {}
+
+  onEnable() {
+    eventBus.subscribe("PlayerEnterLandEvent", (ev) => grantFly(ev));
+    eventBus.subscribe("PlayerLeaveLandEvent", (ev) => revokeFly(ev.player));
+    eventBus.subscribe("PlayerDisconnectEvent", (ev) => revokeFly(ev.player));
+  }
+
+  onDisable() {}
+}
+```
+
+实现要点：
+
+- `PlayerEnterLandEvent` 携带 `ev.player` 与 `ev.landId`，先检查 `canUseAbility(MayFly)`，已有飞行能力的玩家（如创造模式）不做处理
+- 通过 `LandRegistry.getLandById` 取领地对象，`getEffectiveRole` 返回玩家的有效角色；`LandRole.Actor` 表示非成员玩家与非玩家实体，跳过
+- `flying` 集合记录由本插件开启飞行的玩家，玩家离开领地或断开连接时收回，且只在生存 / 冒险模式下收回，避免覆盖创造模式的飞行状态
+
+### 加载与测试
+
+启动服务端后插件自动加载。进入领地收到「你可以飞行了」提示且可以飞行，离开领地后收到收回提示，即表示插件工作正常。
+
+Scripting 支持热重载，修改代码后使用 `ll reload land-fly` 命令重载插件。
+
+::: tip
+PLand 内置脚本卡死时，使用 `pland reload scripts` 命令重载内置脚本。
 :::
 
-:::tip scripting 为每个脚本插件分配了一个独立的 `Plugin` 实例，您可以直接访问 `@runtime` 模块的 `pluginCtx` 属性获取必要的上下文而不是硬编码路径等参数
-:::
+完整示例见仓库中的 [test-pland-script](https://github.com/IceBlcokMC/PLand/blob/main/tests/test-pland-script/index.js)。
 
-### 测试加载
+## 事件与 API
 
-当您编写好脚本后，将脚本文件夹放置在加载器的 plugins 目录下，启动服务端即可。
+`eventBus` 可订阅 PLand 的领地事件（进入、离开、购买、转让、成员变更等）与 LeviLamina 的部分玩家事件（加入、断开、死亡、重生、聊天）。
 
-scripting 支持热重载，您可以使用 `ll reload <name>` 命令重载脚本插件。
-
-:::tip 如果遇到 PLand 私有脚本卡死，可以使用 `pland reload scripts` 重载内置脚本
-:::
-
-### 参考项目
-
-- [领地飞行](/tests/test-pland-script/index.js)
+`@levilamina`、`@minecraft`、`@pland`、`@runtime` 模块的完整 API 以类型定义为准，见 PLand 仓库的 [`src-scripts/types`](https://github.com/IceBlcokMC/PLand/tree/main/src-scripts/types) 目录。
 
 ## TypeScript 支持
 
-我们推荐使用 TypeScript 编写脚本，以获得更好的开发体验、类型检查等。
+推荐使用 TypeScript 编写脚本，以获得类型检查与补全。
 
-### 类型文件
-
-引擎相关类型文件请查看 PLand 项目 `src-scripts/types` 目录。
-
-### tsconfig.json 参考
-
-这里是基于 PLand 内置脚本的 tsconfig.json 配置做参考，实际项目中请根据需求自行调整。
-
-- 工程结构 (以 PLand 为例)
+脚本插件的工程结构：
 
 ```bash
-D:/PLand
-├─ build
-├─ docs
-├─ src-scripting
-├─ src-scritps
-│   │  .prettierrc
-│   │  xmake.lua
-│   │
-│   ├─src
-│   │  │  index.ts
-│   │  │
-│   │  ├─commands
-│   │  │      commands.ts
-│   │  │
-│   │  └─i18n
-│   │          i18n.ts
-│   │
-│   └─types
-│
-├─ xmake.lua
-└─ tsconfig.json
+land-fly
+├─ manifest.json
+├─ tsconfig.json
+├─ src
+│  └─ index.ts
+└─ types
 ```
 
-- 配置
+`tsconfig.json` 参考（按项目需求调整）：
 
 ```json
 {
-  "include": ["src-scripts/src/**/*.ts", "src-scripts/types/**/*.d.ts"], // 根据实际项目调整
-  "exclude": ["node_modules", "build", "docs"], // 根据实际项目调整
+  "include": ["src/**/*.ts", "types/**/*.d.ts"],
+  "exclude": ["node_modules"],
   "compilerOptions": {
-    "outDir": "build/.dist", // 编译输出目录 (根据实际项目调整)
-    "rootDir": "src-scripts/src", // 源码目录 (根据实际项目调整)
+    "outDir": "build/.dist",
+    "rootDir": "src",
     "target": "ES2022",
     "lib": ["ES2022"], // 仅包含 ES2022 标准库
     "module": "esnext",
     "moduleResolution": "bundler",
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    "strict": true, // 开启严格模式
-    "sourceMap": true // 生成 sourceMap
+    "strict": true,
+    "sourceMap": true
   }
 }
 ```
 
 ## 注意事项
 
-1. scripting 仅支持 es6 模块语法，不支持其他模块语法，如 CommonJS、AMD 等。
-2. scripting 默认启用严格模式，您需要遵循严格模式的要求编写脚本。
-3. 尽可能保证您的脚本基于事件驱动，避免热重载导致副作用问题
+1. 仅支持 ES module 语法，不支持 CommonJS、AMD 等其它模块语法
+2. 默认启用严格模式，脚本需遵循严格模式的要求
+3. 脚本基于事件驱动编写，避免热重载引入副作用
 
-:::warning scripting 目前处于开发中，相关 API 或 API 行为可能发生变化
+:::warning Scripting 处于开发中，API 及其行为可能变化。
 :::

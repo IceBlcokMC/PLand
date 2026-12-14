@@ -13,7 +13,7 @@ PLand 的 **LegacyRemoteCall** 实现，用于在 **LegacyScriptEngine** 中调�
 ::: warning 注意事项
 
 - 本项目仅对 PLand C++ API 进行封装，**不包含 PLand 的任何代码**，请确保已经安装了 PLand
-- 由于引擎限制，无法做到原生持有 Native 对象，因此采用了一些折衷方案（句柄），**对于大型项目、高频调用相关接口存在性能问题**，如果您有性能需求建议使用 [C++ API](/developer_guide/QuickStart)
+- 由于引擎限制，无法做到原生持有 Native 对象，因此采用了一些折衷方案（句柄），**对于大型项目、高频调用相关接口存在性能问题**，如果您有性能需求建议使用 [C++ API](/developer_guide/cpp/quickstart)
   :::
 
 ## 安装
@@ -45,7 +45,7 @@ const Land_getId = ll.imports("PLand_LDAPI", "Land_getId");
 const id = Land_getId(2);
 ```
 
-更多接口请查看 [接口文档](/developer_guide/script/lrca/api/types.md)
+更多接口请查看 [接口定义](/developer_guide/script/lrca/api/types.md)
 
 ---
 

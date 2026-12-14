@@ -219,20 +219,17 @@
 
 ## 获取领地主人归属类型 <Badge type="tip" text="v0.25.0+" />
 
-`Land_getOwnershipKind`
+`Land_getOwnershipKind(landId)`
 
 - 参数:
   - landId : `Integer`
     领地 ID
-- 返回值: 成员 UUID 列表
-- 返回值类型: `LandOwnershipKind`
-
-:::tip 若指定的领地不存在，则返回 -1
-:::
+- 返回值: 领地归属类型（枚举值定义见[类型定义](/developer_guide/script/lrca/api/types.md#枚举定义)；领地不存在返回 `-1`）
+- 返回值类型: `Integer`
 
 ## 获取领地的上一任主人 <Badge type="tip" text="v0.25.0+" />
 
-`Land_getPreviousOwner`
+`Land_getPreviousOwner(landId)`
 
 - 参数:
   - landId : `Integer`
@@ -245,7 +242,7 @@
 
 ## 判断领地是否为无主领地 <Badge type="tip" text="v0.25.0+" />
 
-`Land_isOwnerless`
+`Land_isOwnerless(landId)`
 
 - 参数:
   - landId : `Integer`
@@ -255,12 +252,12 @@
 
 ## 判断领地是否由玩家持有 <Badge type="tip" text="v0.25.0+" />
 
-`Land_isPlayerOwned`
+`Land_isPlayerOwned(landId)`
 
 - 参数:
   - landId : `Integer`
     领地 ID
-- 返回值: 是否为无主领地
+- 返回值: 是否为玩家持有的领地
 - 返回值类型: `boolean`
 
 ## 获取领地成员列表

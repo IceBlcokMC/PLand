@@ -52,7 +52,7 @@
 | `PlayerLeaveLandEvent`                                           | `(player, landId)` — 离开领地                                                            |
 | `PlayerRequestChangeLandRangeBeforeEvent`                        | `(player, landId)` — 请求变更范围前（可拦截）                                            |
 | `PlayerRequestChangeLandRangeAfterEvent`                         | `(player, landId)` — 请求变更范围后                                                      |
-| `PlayerRequestCreateLandEvent`                                   | `(player, landType)` — 请求创建领地（可拦截）                                            |
+| `PlayerRequestCreateLandEvent`                                   | `(player, landType)` — 请求创建领地                                                      |
 | `PlayerTransferLandBeforeEvent`                                  | `(player, landId, newOwner)` — 转让前（可拦截）                                          |
 | `PlayerTransferLandAfterEvent`                                   | `(player, landId, newOwner)` — 转让后                                                    |
 | `LandRecycleEvent` <Badge type="tip" text="v0.19.0+" />          | `(landId, reason)` — 领地回收（reason：`0`=租赁到期 / `1`=闲置 / `2`=强制回收）          |
