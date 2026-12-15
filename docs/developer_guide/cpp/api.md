@@ -121,7 +121,7 @@ void calcPrice() {
 }
 ```
 
-价格公式表达式见[领地配置文件](/user_guide/Config.md#formula-价格表达式)。
+价格公式表达式见[领地配置文件](/user_guide/config.md#formula-价格表达式)。
 
 ### 经济系统
 

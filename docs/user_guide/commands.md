@@ -166,7 +166,7 @@
 
 ## 查询领地信息
 
-`pland info [base|lease|sub_land|full] [id]`
+`/pland info [base|lease|sub_land|full] [id]`
 
 - `base` 基础信息
 - `lease` 租赁信息
@@ -303,43 +303,13 @@
 | 所需权限 | 管理员 |
 | 额外依赖 | / |
 
-## 导入 iLand 领地数据
+## 导入 iLand 领地数据（已移除）
 
-`/pland import <clearDb: Boolean> <relationship_file: string> <data_file: string>`
+::: danger 此命令已在 v0.18.0 移除。
 
-<Badge color="danger">已移除 v0.18.0</Badge>
+如需从 iLand 迁移领地，请先用 **v0.17.x** 版本的 PLand 完成导入，再升级到新版本：
 
-::: danger
-
-此命令已在 v0.18.0 版本移除，如有转换需求，请使用 v0.17.x 的 PLand 执行转换后更新到最小版本。
-
-:::
-
-- `clearDb` 是否清空数据库
-- `relationship_file` 领地关系文件（路径）
-- `data_file` 领地数据文件（路径）
-
-例如：
-
-`/pland import true "C:/Users/xxx/Desktop/relationship.json" "C:/Users/xxx/Desktop/data.json"`
-
-| 项目 | 说明 |
-| --- | --- |
-| 执行主体 | 控制台 |
-| 所需权限 | / |
-
-::: warning 注意
-
-此转换为动态转换，由于 iLand 使用 XUID 作为玩家唯一标识符，而本插件使用 UUID。
-
-因此，插件转换后 Owner 数据依然为 XUID，待玩家进服后，插件会自动转换为 UUID。
-
-所以：请不要关闭 Xbox 验证，否则无法转换成功。
-
-为了避免意外情况，我们仅建议在服务器刚开服时导入数据。
-
-或者导入时，将 `clearDb` 设置为 `true`，清空数据库，重新导入。
-
-否则可能会出现已有领地和导入的领地范围重叠等问题。
+- iLand 使用 XUID 标识玩家，导入后领地归属仍是 XUID，玩家进服时会自动转换为 UUID，因此导入期间**不能关闭 Xbox 验证**
+- 建议在刚开服（领地数据为空）时导入；向已有领地的服务器导入可能出现范围重叠，必要时先清空数据库再导入
 
 :::

@@ -11,7 +11,7 @@ export default withMermaid(
 
     // 移除主页，将站点根路径重写到安装指南
     rewrites: {
-      "user_guide/Install.md": "index.md",
+      "user_guide/index.md": "index.md",
     },
 
     themeConfig: {
@@ -28,16 +28,16 @@ export default withMermaid(
         {
           text: "用户指南",
           items: [
-            { text: "安装指南", link: "/user_guide/Install.md" },
-            { text: "指令列表", link: "/user_guide/CommandList.md" },
-            { text: "领地配置文件", link: "/user_guide/Config.md" },
+            { text: "安装指南", link: "/user_guide/index.md" },
+            { text: "指令列表", link: "/user_guide/commands.md" },
+            { text: "领地配置文件", link: "/user_guide/config.md" },
             {
               text: "拦截器配置文件",
-              link: "/user_guide/InterceptorConfig.md",
+              link: "/user_guide/interceptor.md",
             },
-            { text: "术语表", link: "/user_guide/Glossary.md" },
-            { text: "疑难解答", link: "/user_guide/FAQ.md" },
-            { text: "多语言", link: "/user_guide/I18n.md" },
+            { text: "术语表", link: "/user_guide/glossary.md" },
+            { text: "疑难解答", link: "/user_guide/faq.md" },
+            { text: "多语言", link: "/user_guide/i18n.md" },
           ],
         },
         {
