@@ -92,6 +92,19 @@
 | 所需权限 | / |
 | 额外依赖 | / |
 
+## 重载内置脚本
+
+`/pland reload scripts`
+
+> PLand 内置脚本或社区脚本（`pland-script` 类型）卡死、未正常加载时使用  
+> 脚本开发相关见 [Scripting 开发](/developer_guide/script/builtin/index)
+
+| 项目 | 说明 |
+| --- | --- |
+| 执行主体 | 控制台 |
+| 所需权限 | / |
+| 额外依赖 | 内置脚本引擎 |
+
 ## 打开当前位置的领地管理 GUI
 
 `/pland this`
