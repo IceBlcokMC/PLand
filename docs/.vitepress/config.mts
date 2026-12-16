@@ -61,6 +61,20 @@ export default withMermaid(
                   text: "快速开始",
                   link: "/developer_guide/script/builtin/index.md",
                 },
+                {
+                  text: "指南",
+                  collapsed: false,
+                  items: [
+                    {
+                      text: "事件系统指南",
+                      link: "/developer_guide/script/builtin/guide/events.md",
+                    },
+                    {
+                      text: "Bridge 指南",
+                      link: "/developer_guide/script/builtin/guide/bridge.md",
+                    },
+                  ],
+                },
               ],
             },
             {
