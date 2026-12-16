@@ -130,9 +130,11 @@ PLand 内置脚本卡死时，使用 `pland reload scripts` 命令重载内置�
 
 ## 事件与 API
 
-`eventBus` 可订阅 PLand 的领地事件（进入、离开、购买、转让、成员变更等）与 LeviLamina 的部分玩家事件（加入、断开、死亡、重生、聊天）。
+`eventBus` 可订阅 PLand 领地事件与 LeviLamina 的部分玩家事件。
 
-`@levilamina`、`@minecraft`、`@pland`、`@runtime` 模块的完整 API 以类型定义为准，见 PLand 仓库的 [`src-scripts/types`](https://github.com/IceBlcokMC/PLand/tree/main/src-scripts/types) 目录。
+`@levilamina`、`@minecraft`、`@pland`、`@runtime` 模块的完整 API（包括事件列表与事件字段）以类型定义为准，见 PLand 仓库的 [`src-scripts/types`](https://github.com/IceBlcokMC/PLand/tree/main/src-scripts/types) 目录。
+
+进阶阅读：[事件系统指南](/developer_guide/script/builtin/guide/events)、[Bridge 指南](/developer_guide/script/builtin/guide/bridge)。
 
 ## TypeScript 支持
 
