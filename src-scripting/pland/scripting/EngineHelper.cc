@@ -90,27 +90,27 @@ ll::Expected<> EngineHelper::loadScript(std::filesystem::path const& entry, jspp
             }
         }();
 
-        auto exports = ns.get(jspp::String::newString("default"));
-        if (!exports.isFunction()) {
+        auto exports = ns->get(jspp::String::newString("default"));
+        if (!exports->isFunction()) {
             return ll::makeStringError(
                 fmt::format(
                     "entry file must default export a class, got {}",
-                    exports.isUndefined() ? "undefined (no default export)" : exports.toString().getValue()
+                    exports->isUndefined() ? "undefined (no default export)" : exports->toString()->getValue()
                 )
             );
         }
 
-        auto ctor = exports.asFunction();
-        if (!ctor.isConstructor()) {
+        auto ctor = exports->asFunction();
+        if (!ctor->isConstructor()) {
             return ll::makeStringError("entry file's default export must be a class");
         }
 
-        auto inst = ctor.callAsConstructor();
-        if (!inst.isObject()) {
-            return ll::makeStringError(fmt::format("'{}' is not a stable class", ctor.toString().getValue()));
+        auto inst = ctor->callAsConstructor();
+        if (!inst->isObject()) {
+            return ll::makeStringError(fmt::format("'{}' is not a stable class", ctor->toString()->getValue()));
         }
 
-        engine.getData<EngineOwnData>()->scriptEntry.reset(inst.asObject());
+        engine.getData<EngineOwnData>()->scriptEntry.reset(inst->asObject());
         return {};
     } catch (jspp::Exception const& e) {
         return ll::makeStringError(fmt::format("Failed to load script: {}\n{}", e.what(), e.stacktrace()));
@@ -139,11 +139,11 @@ ll::Expected<> EngineHelper::callScriptLifecycleHook(jspp::Engine& engine, Lifec
     try {
         auto v = engine.getData<EngineOwnData>()->scriptEntry.get();
 
-        auto maybe_fn = v.get(jspp::String::newString(method));
-        if (!maybe_fn.isFunction()) {
+        auto maybe_fn = v->get(jspp::String::newString(method));
+        if (!maybe_fn->isFunction()) {
             return ll::makeStringError(fmt::format("'{}' is not a function", method));
         }
-        (void)maybe_fn.asFunction().call(v);
+        (void)maybe_fn->asFunction()->call(v);
         return {};
     } catch (jspp::Exception const& e) {
         return ll::makeStringError(

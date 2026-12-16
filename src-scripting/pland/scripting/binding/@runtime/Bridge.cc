@@ -24,7 +24,7 @@ Local<Value> exports(Arguments const& args) {
     }
 
     auto exportObj = args[1];
-    if (exportObj.isProxy() || (!exportObj.isFunction() && !exportObj.isObject())) [[unlikely]] {
+    if (exportObj->isProxy() || (!exportObj->isFunction() && !exportObj->isObject())) [[unlikely]] {
         throw Exception("Unsupported type, the bridge only supports exporting class instances or functions");
     }
 
@@ -78,14 +78,14 @@ invokeRemoteFunc(Arguments const& s_args, TrackedExportEntryPtr& handle, std::st
             auto spanArgs   = std::span{t_applyArgs};
             auto t_handle_v = handle->object();
             if (property.empty()) {
-                auto t_func = t_handle_v.asFunction();
-                t_ret       = t_func.call({}, spanArgs);
+                auto t_func = t_handle_v->asFunction();
+                t_ret       = t_func->call({}, spanArgs);
             } else {
-                auto t_obj      = t_handle_v.asObject();
+                auto t_obj      = t_handle_v->asObject();
                 auto t_property = String::newString(property);
-                auto t_fv       = t_obj.get(t_property);
-                auto t_func     = t_fv.asFunction();
-                t_ret           = t_func.call(t_obj, spanArgs);
+                auto t_fv       = t_obj->get(t_property);
+                auto t_func     = t_fv->asFunction();
+                t_ret           = t_func->call(t_obj, spanArgs);
             }
             t_applyArgs.clear(); // 释放 Local<Value> 句柄
         } catch (Exception const& e) {
@@ -111,10 +111,10 @@ invokeRemoteFunc(Arguments const& s_args, TrackedExportEntryPtr& handle, std::st
         }
 
         // 在目标引擎作用域，释放目标函数返回的 Local<T> 句柄
-        t_ret.reset();
+        t_ret->reset();
     }
     if (has_exception) [[unlikely]] {
-        if (s_exception.isNullOrUndefined()) {
+        if (s_exception->isNullOrUndefined()) {
             // 目标引擎异常，异常消息已从日志输出，这里直接抛出调用失败中断脚本代码执行
             throw Exception("An exception occurred while the bridge was calling the target");
         } else {
@@ -162,10 +162,10 @@ Local<Proxy> newProxyObject(TrackedExportEntryPtr ptr) {
                 EngineScope lock{handle->engine()};
                 try {
                     auto t_val      = handle->object();
-                    auto t_obj      = t_val.asObject();
+                    auto t_obj      = t_val->asObject();
                     auto t_property = String::newString(property);
-                    exitis          = t_obj.has(t_property);
-                    is_func         = t_obj.get(t_property).isFunction();
+                    exitis          = t_obj->has(t_property);
+                    is_func         = t_obj->get(t_property)->isFunction();
                 } catch (Exception const& e) {
                     has_exception = true;
 
@@ -201,7 +201,7 @@ Local<Proxy> newProxyObject(TrackedExportEntryPtr ptr) {
         });
 
     auto handlers = Object::newObject();
-    handlers.set(String::newString("get"), get_remote_func_trap);
+    handlers->set(String::newString("get"), get_remote_func_trap);
 
     auto target = Object::newObject(); // empty object
     auto p      = Proxy::newProxy(target, handlers);

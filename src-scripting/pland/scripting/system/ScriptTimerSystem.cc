@@ -26,7 +26,7 @@ ScriptTimerSystem::newTimeout(jspp::Local<jspp::Function> callback, int64_t time
         auto  _       = jspp::EngineScope{persint.engine()};
         try {
             auto fn = persint.get();
-            (void)fn.call({});
+            (void)fn->call({});
         } catch (jspp::Exception const& e) {
             PLand::getInstance().getSelf().getLogger().error("Uncaught Exception: {}\n{}", e.what(), e.stacktrace());
         }
@@ -60,7 +60,7 @@ ScriptTimerSystem::newInterval(jspp::Local<jspp::Function> callback, int64_t tim
             auto  _       = jspp::EngineScope{persint.engine()};
             try {
                 auto fn = persint.get();
-                (void)fn.call({});
+                (void)fn->call({});
             } catch (jspp::Exception const& e) {
                 PLand::getInstance().getSelf().getLogger().error(
                     "Uncaught Exception: {}\n{}",

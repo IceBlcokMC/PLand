@@ -35,7 +35,7 @@ jspp::Local<jspp::Value> setTimerImpl(jspp::Arguments const& arguments, bool int
     }
 
     auto maybe_fn = arguments[0];
-    if (!maybe_fn.isFunction()) [[unlikely]] {
+    if (!maybe_fn->isFunction()) [[unlikely]] {
         throw jspp::Exception{
             "setTimeout/setInterval first argument must be a function",
             jspp::ExceptionType::TypeError
@@ -43,15 +43,15 @@ jspp::Local<jspp::Value> setTimerImpl(jspp::Arguments const& arguments, bool int
     }
 
     auto maybe_timeout = arguments[1];
-    if (!maybe_timeout.isNumber()) [[unlikely]] {
+    if (!maybe_timeout->isNumber()) [[unlikely]] {
         throw jspp::Exception{
             "setTimeout/setInterval second argument must be a number",
             jspp::ExceptionType::TypeError
         };
     }
 
-    auto fn      = maybe_fn.asFunction();
-    auto timeout = maybe_timeout.asNumber().getInt32();
+    auto fn      = maybe_fn->asFunction();
+    auto timeout = maybe_timeout->asNumber()->getInt32();
 
     auto& timer = PLand::getInstance().getScriptingBootstrap().getScriptTimerSystem();
 
@@ -81,14 +81,14 @@ jspp::Local<jspp::Value> newPluginCtx() {
     auto ctx = jspp::Object::newObject();
 
     auto setStr = [&](std::string const& key, std::string const& value) {
-        (void)ctx.defineOwnProperty(
+        (void)ctx->defineOwnProperty(
             jspp::String::newString(key),
             jspp::String::newString(value),
             jspp::PropertyAttribute::ReadOnly | jspp::PropertyAttribute::DontDelete
         );
     };
     auto setPath = [&](std::string const& key, std::filesystem::path const& value) {
-        (void)ctx.defineOwnProperty(
+        (void)ctx->defineOwnProperty(
             jspp::String::newString(key),
             jspp::String::newString(helper::toPOSIXPath(value)),
             jspp::PropertyAttribute::ReadOnly | jspp::PropertyAttribute::DontDelete

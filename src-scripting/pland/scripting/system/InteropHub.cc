@@ -8,7 +8,7 @@ namespace land::scripting {
 
 
 TrackedExportEntry::TrackedExportEntry(jspp::Engine* engine, jspp::Local<jspp::Value> const& obj) : engine_(engine) {
-    kind_ = obj.kind();
+    kind_ = obj->kind();
     object_.reset(obj);
     this->track(engine);
 }

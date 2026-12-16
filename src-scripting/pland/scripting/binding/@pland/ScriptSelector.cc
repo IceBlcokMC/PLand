@@ -30,7 +30,7 @@ struct TypeConverter<land::TwoPointSelector::Options> {
     }
 
     static type toCpp(Local<Value> const& value) {
-        if (!value.isObject()) {
+        if (!value->isObject()) {
             [[unlikely]] throw Exception{"TwoPointSelectorOptions must be an object", ExceptionType::TypeError};
         }
 
@@ -43,7 +43,7 @@ struct TypeConverter<land::TwoPointSelector::Options> {
             &type::bindToolType,
             &type::mainTitleText,
             &type::subTitleText,
-            &type::actionbarText>(value.asObject(), options);
+            &type::actionbarText>(value->asObject(), options);
         return options;
     }
 
@@ -61,10 +61,10 @@ private:
         constexpr auto fieldName = land::reflect::getTemplateInnerLeafName<Field>();
 
         auto sfield = String::newString(fieldName);
-        if (object.has(sfield)) {
+        if (object->has(sfield)) {
             using trait      = adapter::MemberPointerTraits<ftype>;
             using value_type = typename trait::value_type;
-            options.*Field   = binding::toCpp<value_type>(object.get(sfield));
+            options.*Field   = binding::toCpp<value_type>(object->get(sfield));
         }
     }
 };

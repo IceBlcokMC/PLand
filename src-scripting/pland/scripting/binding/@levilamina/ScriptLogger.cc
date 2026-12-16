@@ -26,7 +26,7 @@ void multiArgsLogImpl(jspp::Arguments const& args, ll::io::LogLevel level) {
 
     auto& logger = getLoggerInstance();
     if (argc == 1) {
-        logger.log(level, args[fmt_start_offset].toString().getValue());
+        logger.log(level, args[fmt_start_offset]->toString()->getValue());
     } else if (argc >= 2) {
         auto msg = helper::format<fmt_start_offset>(args);
         logger.log(level, std::move(msg));
