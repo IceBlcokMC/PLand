@@ -10,9 +10,9 @@ struct TypeConverter<ll::service::PlayerInfo::PlayerInfoEntry> {
     using type = ll::service::PlayerInfo::PlayerInfoEntry;
     static Local<Value> toJs(type const& value, ReturnValuePolicy /* policy */, Local<Value> const& /* parent */) {
         auto object = Object::newObject();
-        object.set(String::newString("uuid"), binding::toJs(value.uuid));
-        object.set(String::newString("xuid"), binding::toJs(value.xuid));
-        object.set(String::newString("name"), binding::toJs(value.name));
+        object->set(String::newString("uuid"), binding::toJs(value.uuid));
+        object->set(String::newString("xuid"), binding::toJs(value.xuid));
+        object->set(String::newString("name"), binding::toJs(value.name));
         return object;
     }
 

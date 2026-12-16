@@ -116,18 +116,18 @@ template <Vec2Like T>
 struct TypeConverter<T> {
     static Local<Value> toJs(T const& v, ReturnValuePolicy /* policy */, Local<Value> const& /* parent */) {
         auto obj = Object::newObject();
-        obj.set(String::newString("x"), Number::newNumber(v.x));
-        obj.set(String::newString("z"), Number::newNumber(v.z));
+        obj->set(String::newString("x"), Number::newNumber(v.x));
+        obj->set(String::newString("z"), Number::newNumber(v.z));
         return obj;
     }
     static T toCpp(Local<Value> const& v) {
         using trait = adapter::MemberPointerTraits<decltype(&T::x)>;
         using vtype = trait::value_type;
 
-        auto obj = v.asObject();
+        auto obj = v->asObject();
         return {
-            static_cast<vtype>(obj.get(String::newString("x")).asNumber().getValueAs<vtype>()),
-            static_cast<vtype>(obj.get(String::newString("z")).asNumber().getValueAs<vtype>()),
+            static_cast<vtype>(obj->get(String::newString("x"))->asNumber()->getValueAs<vtype>()),
+            static_cast<vtype>(obj->get(String::newString("z"))->asNumber()->getValueAs<vtype>()),
         };
     }
 };
@@ -135,20 +135,20 @@ template <Vec3Like T>
 struct TypeConverter<T> {
     static Local<Value> toJs(T const& v, ReturnValuePolicy /* policy */, Local<Value> const& /* parent */) {
         auto obj = Object::newObject();
-        obj.set(String::newString("x"), Number::newNumber(v.x));
-        obj.set(String::newString("y"), Number::newNumber(v.y));
-        obj.set(String::newString("z"), Number::newNumber(v.z));
+        obj->set(String::newString("x"), Number::newNumber(v.x));
+        obj->set(String::newString("y"), Number::newNumber(v.y));
+        obj->set(String::newString("z"), Number::newNumber(v.z));
         return obj;
     }
     static T toCpp(Local<Value> const& v) {
         using trait = adapter::MemberPointerTraits<decltype(&T::x)>;
         using vtype = trait::value_type;
 
-        auto obj = v.asObject();
+        auto obj = v->asObject();
         return {
-            static_cast<vtype>(obj.get(String::newString("x")).asNumber().getValueAs<vtype>()),
-            static_cast<vtype>(obj.get(String::newString("y")).asNumber().getValueAs<vtype>()),
-            static_cast<vtype>(obj.get(String::newString("z")).asNumber().getValueAs<vtype>()),
+            static_cast<vtype>(obj->get(String::newString("x"))->asNumber()->getValueAs<vtype>()),
+            static_cast<vtype>(obj->get(String::newString("y"))->asNumber()->getValueAs<vtype>()),
+            static_cast<vtype>(obj->get(String::newString("z"))->asNumber()->getValueAs<vtype>()),
         };
     }
 };
@@ -157,7 +157,7 @@ struct TypeConverter<DimensionType> {
     static Local<Value> toJs(DimensionType const& v, ReturnValuePolicy /* policy */, Local<Value> const& /* parent */) {
         return Number::newNumber(static_cast<int>(v));
     }
-    static DimensionType toCpp(Local<Value> const& v) { return static_cast<DimensionType>(v.asNumber().getInt32()); }
+    static DimensionType toCpp(Local<Value> const& v) { return static_cast<DimensionType>(v->asNumber()->getInt32()); }
 };
 template <>
 struct TypeConverter<mce::UUID> {
@@ -165,7 +165,7 @@ struct TypeConverter<mce::UUID> {
         return jspp::String::newString(uuid.asString());
     }
     static mce::UUID toCpp(Local<Value> const& value) {
-        auto str = value.asString().getValue();
+        auto str = value->asString()->getValue();
         return mce::UUID::fromString(str);
     }
 };
@@ -194,7 +194,7 @@ struct TypeConverter<mce::Color> {
         );
     }
     static mce::Color toCpp(Local<Value> const& v) {
-        auto str = v.asString().getValue();
+        auto str = v->asString()->getValue();
         return mce::Color{str};
     }
 };
@@ -203,7 +203,7 @@ struct TypeConverter<HashedString> {
     static Local<Value> toJs(HashedString const& v, ReturnValuePolicy /* policy */, Local<Value> const& /* parent */) {
         return jspp::String::newString(v.mStr);
     }
-    static HashedString toCpp(Local<Value> const& value) { return HashedString{value.asString().getValue()}; }
+    static HashedString toCpp(Local<Value> const& value) { return HashedString{value->asString()->getValue()}; }
 };
 // std::string -> HashedString
 template <>
@@ -218,17 +218,17 @@ struct TypeConverter<land::LandResizeSettlement> {
         Local<Value> const& /* parent */
     ) {
         auto obj = Object::newObject();
-        obj.set(String::newString("newTotalPrice"), binding::toJs(settlement.newTotalPrice));
-        obj.set(String::newString("type"), binding::toJs(settlement.type));
-        obj.set(String::newString("amount"), binding::toJs(settlement.amount));
+        obj->set(String::newString("newTotalPrice"), binding::toJs(settlement.newTotalPrice));
+        obj->set(String::newString("type"), binding::toJs(settlement.type));
+        obj->set(String::newString("amount"), binding::toJs(settlement.amount));
         return obj;
     }
     static land::LandResizeSettlement toCpp(Local<Value> const& value) {
-        auto obj = value.asObject();
+        auto obj = value->asObject();
         return {
-            .newTotalPrice = binding::toCpp<int64_t>(obj.get(String::newString("newTotalPrice"))),
-            .type          = binding::toCpp<land::LandResizeSettlement::Type>(obj.get(String::newString("type"))),
-            .amount        = binding::toCpp<int64_t>(obj.get(String::newString("amount"))),
+            .newTotalPrice = binding::toCpp<int64_t>(obj->get(String::newString("newTotalPrice"))),
+            .type          = binding::toCpp<land::LandResizeSettlement::Type>(obj->get(String::newString("type"))),
+            .amount        = binding::toCpp<int64_t>(obj->get(String::newString("amount"))),
         };
     }
 };

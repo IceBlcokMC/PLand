@@ -320,7 +320,7 @@ public:
         }
 
         auto event     = binding::toCpp<std::string>(args[0]);
-        auto scallback = args[1].asFunction();
+        auto scallback = args[1]->asFunction();
 
         auto priority = ll::event::EventPriority::Normal;
         if (argc == 3) {

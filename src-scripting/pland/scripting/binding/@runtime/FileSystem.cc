@@ -223,7 +223,7 @@ std::string normalize(std::string const& path) {
 jspp::Local<jspp::Value> join(jspp::Arguments const& args) {
     std::vector<std::string> parts;
     for (size_t i = 0; i < args.length(); ++i) {
-        auto raw = args[i].asString().getValue();
+        auto raw = args[i]->asString()->getValue();
         if (!raw.empty()) {
             parts.push_back(normalizeSeparators(std::move(raw)));
         }

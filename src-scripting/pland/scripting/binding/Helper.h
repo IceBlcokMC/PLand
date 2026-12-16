@@ -67,23 +67,23 @@ inline std::string formatImpl(std::string_view fmt_str, jspp::Arguments const& a
         }
 
         auto maybe_object = args[format_params_start_offset];
-        if (!maybe_object.isObject()) [[unlikely]] {
+        if (!maybe_object->isObject()) [[unlikely]] {
             throw jspp::Exception{"format requires named arguments to be an object", jspp::ExceptionType::TypeError};
         }
-        auto named_object = maybe_object.asObject();
-        auto names        = named_object.getOwnPropertyNames();
+        auto named_object = maybe_object->asObject();
+        auto names        = named_object->getOwnPropertyNames();
 
         store.reserve(names.size(), names.size());
         for (auto const& key : names) {
-            auto name  = key.getValue();
-            auto value = named_object.get(key).toString().getValue();
+            auto name  = key->getValue();
+            auto value = named_object->get(key)->toString()->getValue();
             store.push_back(fmt::arg(name.c_str(), value));
         }
     } else {
         // format("hello {0}", "world")
         store.reserve(param_c, 0);
         for (size_t i = format_params_start_offset; i < args.length(); ++i) {
-            auto value = args[i].toString().getValue();
+            auto value = args[i]->toString()->getValue();
             store.push_back(value);
         }
     }
@@ -105,10 +105,10 @@ inline std::string format(jspp::Arguments const& args) {
     }
 
     auto maybe_fstr = args[fmt_start_offset];
-    if (!maybe_fstr.isString()) {
+    if (!maybe_fstr->isString()) {
         throw jspp::Exception{"The string to be formatted must be a string", jspp::ExceptionType::TypeError};
     }
-    auto fmt_str = maybe_fstr.asString().getValue();
+    auto fmt_str = maybe_fstr->asString()->getValue();
 
     constexpr auto skip_offset = fmt_start_offset + 1;
     return formatImpl<skip_offset>(fmt_str, args);

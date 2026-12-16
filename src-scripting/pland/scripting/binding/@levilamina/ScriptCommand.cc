@@ -124,10 +124,10 @@ public:
     }
     void execute(jspp::Arguments const& arguments) {
         auto len = arguments.length();
-        if (len != 1 || !arguments[0].isFunction()) [[unlikely]] {
+        if (len != 1 || !arguments[0]->isFunction()) [[unlikely]] {
             throw jspp::Exception{"RuntimeOverload.execute required a callback", jspp::ExceptionType::TypeError};
         }
-        auto fn      = arguments[0].asFunction();
+        auto fn      = arguments[0]->asFunction();
         auto tracked = jspp::TrackedGlobal<jspp::Function>::create(std::move(fn));
 
         impl.execute([tracked, engine = arguments.engine(), params = std::move(params)](
@@ -166,7 +166,7 @@ private:
         for (auto const& [name, kind, enumName] : params) {
             try {
                 auto& arg = cmd[name];
-                res.set(jspp::String::newString(name), convertImpl(arg, origin));
+                res->set(jspp::String::newString(name), convertImpl(arg, origin));
             } catch (std::out_of_range&) {}
         }
         return res;
@@ -200,7 +200,7 @@ private:
             auto players = std::get<CommandSelector<Player>>(storage.value()).results(origin);
             auto array   = jspp::Array::newArray(players.size());
             for (auto const& player : players) {
-                array.push(jspp::binding::toJs(player, jspp::binding::ReturnValuePolicy::kReferencePersistent, {}));
+                array->push(jspp::binding::toJs(player, jspp::binding::ReturnValuePolicy::kReferencePersistent, {}));
             }
             return array;
         }
