@@ -97,7 +97,7 @@
 `/pland reload scripts`
 
 > PLand 内置脚本或社区脚本（`pland-script` 类型）卡死、未正常加载时使用  
-> 脚本开发相关见 [Scripting 开发](/developer_guide/script/builtin/index)
+> 脚本开发相关见 [内置脚本开发](/developer_guide/script/builtin/index)
 
 | 项目 | 说明 |
 | --- | --- |

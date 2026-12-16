@@ -29,7 +29,7 @@ export default withMermaid(
           text: "用户指南",
           items: [
             { text: "安装指南", link: "/user_guide/index.md" },
-            { text: "指令列表", link: "/user_guide/commands.md" },
+            { text: "命令列表", link: "/user_guide/commands.md" },
             { text: "领地配置文件", link: "/user_guide/config.md" },
             {
               text: "拦截器配置文件",
@@ -58,8 +58,8 @@ export default withMermaid(
               collapsed: false,
               items: [
                 {
-                  text: "概览",
-                  link: "developer_guide/script/builtin/index.md",
+                  text: "快速开始",
+                  link: "/developer_guide/script/builtin/index.md",
                 },
               ],
             },
@@ -80,23 +80,23 @@ export default withMermaid(
                       link: "/developer_guide/script/lrca/api/types.md",
                     },
                     {
-                      text: "领地对象(Land)",
+                      text: "领地对象（Land）",
                       link: "/developer_guide/script/lrca/api/land.md",
                     },
                     {
-                      text: "领地注册表(LandRegistry)",
+                      text: "领地注册表（LandRegistry）",
                       link: "/developer_guide/script/lrca/api/land_registry.md",
                     },
                     {
-                      text: "领地范围(LandAABB)",
+                      text: "领地范围（LandAABB）",
                       link: "/developer_guide/script/lrca/api/land_aabb.md",
                     },
                     {
-                      text: "租赁服务(LeasingService)",
+                      text: "租赁服务（LeasingService）",
                       link: "/developer_guide/script/lrca/api/leasing_service.md",
                     },
                     {
-                      text: "脚本事件系统(Event)",
+                      text: "脚本事件系统（LDEvent）",
                       link: "/developer_guide/script/lrca/api/event.md",
                     },
                     {
