@@ -1,4 +1,4 @@
-# LandRegistry 领地注册表对象
+# 领地注册表（LandRegistry）
 
 前缀：`LandRegistry_`。
 

@@ -4,7 +4,7 @@ next:
   link: /developer_guide/script/lrca/api/types.md
 ---
 
-# PLand-LegacyRemoteCallApi
+# 概览
 
 PLand 的 **LegacyRemoteCall** 实现，用于在 **LegacyScriptEngine** 中调用 PLand API。
 
@@ -75,7 +75,7 @@ LSE 的 quickjs 后端在加载 **入口模块**（`manifest.json` 中指定的�
 
 #### 推荐：bootstraps.js 引导模式
 
-假设你的插件位于 `mods/my_plugin/`，实际入口为 `Test.js`：
+假设你的脚本位于 `mods/my_plugin/`，实际入口为 `Test.js`：
 
 ```js
 // bootstraps.js（manifest.json 的入口，位于 mods/my_plugin/）

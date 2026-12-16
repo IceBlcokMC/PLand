@@ -1,4 +1,4 @@
-# LeasingService 领地租赁服务类 <Badge type="tip" text="v0.19.0+" />
+# 租赁服务（LeasingService）<Badge type="tip" text="v0.19.0+" />
 
 前缀：`LeasingService_`。
 

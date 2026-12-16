@@ -1,18 +1,18 @@
-# Scripting 概览 <Badge type="warning" text="实验性" />
+# 快速开始
 
-Scripting 是 PLand 内置的脚本运行时，基于 QuickJS 实现，用于编写领地相关的轻量扩展。PLand 自身的部分功能也由该运行时中的内置脚本实现，社区脚本与内置脚本使用相同的 API。
+Scripting <Badge type="warning" text="实验性" /> 是 PLand 内置的脚本运行时，基于 QuickJS 实现，用于编写领地相关的轻量脚本。PLand 自身的部分功能也由该运行时中的内置脚本实现，社区脚本与内置脚本使用相同的 API。
 
-Scripting 不是通用脚本系统，不提供完整的游戏引擎能力；需要操作游戏内实体、方块等对象时，使用基于 [LegacyScriptEngine](/developer_guide/script/lrca/index) 的脚本。
+内置脚本不是通用脚本系统，不提供完整的游戏引擎能力；需要操作游戏内实体、方块等对象时，使用基于 [LegacyScriptEngine](/developer_guide/script/lrca/index) 的脚本。
 
-## 快速开始：编写一个领地内飞行扩展
+## 快速开始：编写一个领地内飞行脚本
 
-本节从零编写一个 Scripting 插件：玩家进入领地时自动获得飞行能力，离开领地或断开连接后收回。
+本节从零编写一个 脚本：玩家进入领地时自动获得飞行能力，离开领地或断开连接后收回。
 
-### 创建插件目录
+### 创建脚本目录
 
-在加载器的 `plugins` 目录下创建文件夹 `land-fly`，包含 `manifest.json` 和 `index.js` 两个文件。
+在服务器的 `mods` 目录下创建文件夹 `land-fly`，包含 `manifest.json` 和 `index.js` 两个文件。
 
-`manifest.json` 声明插件信息，`type` 为 `pland-script` 表示该插件交给 PLand 的 Scripting 加载：
+`manifest.json` 声明脚本信息，`type` 为 `pland-script` 表示该脚本交给 PLand 的内置脚本引擎加载：
 
 ```json
 {
@@ -29,7 +29,7 @@ Scripting 不是通用脚本系统，不提供完整的游戏引擎能力；需�
 }
 ```
 
-### 插件骨架
+### 脚本骨架
 
 `index.js` 是入口模块，默认导出一个实现生命周期钩子的类：
 
@@ -64,7 +64,7 @@ import { eventBus, logger } from "@levilamina";
 import { AbilitiesIndex } from "@minecraft";
 import { LandRegistry, LandRole } from "@pland";
 
-// 由本插件开启飞行的玩家
+// 由本脚本开启飞行的玩家
 const flying = new Set();
 
 function grantFly(ev) {
@@ -114,13 +114,13 @@ export default class Entry {
 
 - `PlayerEnterLandEvent` 携带 `ev.player` 与 `ev.landId`，先检查 `canUseAbility(MayFly)`，已有飞行能力的玩家（如创造模式）不做处理
 - 通过 `LandRegistry.getLandById` 取领地对象，`getEffectiveRole` 返回玩家的有效角色；`LandRole.Actor` 表示非成员玩家与非玩家实体，跳过
-- `flying` 集合记录由本插件开启飞行的玩家，玩家离开领地或断开连接时收回，且只在生存 / 冒险模式下收回，避免覆盖创造模式的飞行状态
+- `flying` 集合记录由本脚本开启飞行的玩家，玩家离开领地或断开连接时收回，且只在生存 / 冒险模式下收回，避免覆盖创造模式的飞行状态
 
 ### 加载与测试
 
-启动服务端后插件自动加载。进入领地收到「你可以飞行了」提示且可以飞行，离开领地后收到收回提示，即表示插件工作正常。
+启动服务端后脚本自动加载。进入领地收到「你可以飞行了」提示且可以飞行，离开领地后收到收回提示，即表示脚本工作正常。
 
-Scripting 支持热重载，修改代码后使用 `ll reload land-fly` 命令重载插件。
+内置脚本支持热重载，修改代码后使用 `ll reload land-fly` 命令重载。
 
 ::: tip
 PLand 内置脚本卡死时，使用 `pland reload scripts` 命令重载内置脚本。
@@ -138,7 +138,7 @@ PLand 内置脚本卡死时，使用 `pland reload scripts` 命令重载内置�
 
 推荐使用 TypeScript 编写脚本，以获得类型检查与补全。
 
-脚本插件的工程结构：
+脚本的工程结构：
 
 ```bash
 land-fly
@@ -175,6 +175,3 @@ land-fly
 1. 仅支持 ES module 语法，不支持 CommonJS、AMD 等其它模块语法
 2. 默认启用严格模式，脚本需遵循严格模式的要求
 3. 脚本基于事件驱动编写，避免热重载引入副作用
-
-:::warning Scripting 处于开发中，API 及其行为可能变化。
-:::

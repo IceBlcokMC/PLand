@@ -17,7 +17,7 @@ PLand 的公开 C++ API 在头文件中以 `LDAPI` 宏标记（`__declspec(dllim
 
 | 类名                   | 命名空间        | 描述                                       |
 | :--------------------- | :-------------- | :----------------------------------------- |
-| `PLand`                | `land`          | 插件主入口（单例），提供各子系统的访问器   |
+| `PLand`                | `land`          | 模组主入口（单例），提供各子系统的访问器   |
 | `LandRegistry`         | `land`          | 领地注册表，领地存储与查询的核心           |
 | `Land`                 | `land`          | 领地代理类，封装领地数据                   |
 | `LandAABB` / `LandPos` | `land`          | 领地范围 / 坐标                            |
@@ -27,11 +27,11 @@ PLand 的公开 C++ API 在头文件中以 `LDAPI` 宏标记（`__declspec(dllim
 | `DrawHandleManager`    | `land`          | 领地绘制管理，按玩家分配绘制句柄           |
 | `ServiceLocator`       | `land::service` | 服务定位器，持有全部 Service               |
 
-`PLand`、`SelectorManager`、`DrawHandleManager` 等资源均由插件主入口管理，通过 `PLand::getInstance()` 获取。
+`PLand`、`SelectorManager`、`DrawHandleManager` 等资源均由模组主入口管理，通过 `PLand::getInstance()` 获取。
 
 ## 常用操作
 
-以下示例中的函数仅作演示，实际按需组织到你的插件代码中。
+以下示例中的函数仅作演示，实际按需组织到你的模组代码中。
 
 ### 查询领地
 

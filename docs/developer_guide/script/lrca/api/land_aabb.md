@@ -1,4 +1,4 @@
-# LandAABB 领地范围对象
+# 领地范围（LandAABB）
 
 前缀：`LandAABB_`。除特殊标注外，第一、二参数均为范围的两对角坐标 `a`/`b`（均为 `IntPos`，含 `dimid`）。
 

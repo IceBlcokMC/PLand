@@ -1,4 +1,4 @@
-# FAQ & 疑问解答
+# 疑难解答
 
 ::: tip 找不到答案？
 
@@ -45,7 +45,7 @@
 
 1. 确认 `Config.json` 中 `economy.enabled` 为 `true`
 2. 确认经济后端（`economy.backend`）已就绪：
-   - `LegacyMoney` → 需要安装 [LegacyMoney](https://github.com/LiteLDev/LegacyMoney) 插件
+   - `LegacyMoney` → 需要安装 [LegacyMoney](https://github.com/LiteLDev/LegacyMoney) 模组
    - `ScoreBoard` → 需要游戏内有对应名称的计分板
 3. 确认 `business.bought.enabled`（买断制）或 `business.leasing.enabled`（租赁制）已开启
 4. 确认玩家余额足够（可用 `/money` 等命令查询）
@@ -58,10 +58,10 @@
 
 ## 修改配置文件后如何生效？
 
-修改 `Config.json` 或 `InterceptorConfig.json` 后，需要让插件重新读取配置：
+修改 `Config.json` 或 `InterceptorConfig.json` 后，需要让 PLand 重新读取配置：
 
 - 执行 `/pland reload` — 热重载配置
-- 推荐 `ll reactivate PLand` — 完全重新加载插件（更彻底）
+- 推荐 `ll reactivate PLand` — 完全重新加载 PLand（更彻底）
 
 ::: warning `/pland reload` 并非彻底重新加载数据，重载后可能存在状态不一致，推荐使用 `ll reactivate PLand`。
 :::
@@ -96,7 +96,7 @@ PLand 的数据保存在 LevelDB 数据库中，你可以用 [QLevelDBViewer](ht
 1. 子领地独立于父领地
 2. 子领地不支持重新选区
 3. 删除父领地时，可以选择全部删除，或者把子领地提升为普通领地；删除中间层领地时，子领地会移交给上层父领地
-4. 子领地支持多级嵌套，上限由 `business.bought.subLand.maxNestedDepth` 控制，插件最大支持 16 层
+4. 子领地支持多级嵌套，上限由 `business.bought.subLand.maxNestedDepth` 控制，PLand 最大支持 16 层
 5. 子领地用 `/pland new sub_land` 创建，只能是 3D 领地；创建时父领地会显示为红色边框，子领地不能超出这个范围
 6. 玩家站在多层嵌套的领地内时，最内层（子领地）的规则优先生效
 
@@ -104,11 +104,11 @@ PLand 的数据保存在 LevelDB 数据库中，你可以用 [QLevelDBViewer](ht
 
 - Q: 遥测会收集哪些数据？
 
-遥测仅收集以下数据：插件版本、服务器版本、加载器版本、玩家数量、玩家平台、在线模式、核心数量、操作系统。
+遥测仅收集以下数据：模组版本、服务器版本、加载器版本、玩家数量、玩家平台、在线模式、核心数量、操作系统。
 
 - Q: 遥测数据会发送到哪里？
 
-所有数据匿名发送到 [bStats](https://bstats.org/plugin/bukkit/LeviLamina_PLand/27389)，用于统计插件使用情况。
+所有数据匿名发送到 [bStats](https://bstats.org/plugin/bukkit/LeviLamina_PLand/27389)，用于统计模组使用情况。
 
 - Q: 我可以关闭遥测吗？
 

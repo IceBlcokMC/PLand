@@ -154,7 +154,7 @@ PLand 的配置文件都是 JSON 格式，位于 `mods/PLand/config` 目录下�
 
 ::: warning 经济前置
 
-- `backend` 用 `LegacyMoney` 时，需要额外安装 [LegacyMoney](https://github.com/LiteLDev/LegacyMoney) 插件
+- `backend` 用 `LegacyMoney` 时，需要额外安装 [LegacyMoney](https://github.com/LiteLDev/LegacyMoney) 模组
 - `backend` 用 `ScoreBoard` 时，需要游戏内有对应名称的计分板
 
 价格的计算顺序：公式算出原始价格 → 乘以维度倍率 → 乘以折扣率。

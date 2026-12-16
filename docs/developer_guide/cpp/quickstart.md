@@ -1,6 +1,6 @@
 # 快速开始
 
-本篇从零创建一个 C++ 附属插件：玩家进出领地时向控制台输出日志。完成后可继续阅读[接口指南](/developer_guide/cpp/api)与[事件定义](/developer_guide/cpp/events)。
+本篇从零创建一个 C++ 附属模组：玩家进出领地时向控制台输出日志。完成后可继续阅读[接口指南](/developer_guide/cpp/api)与[事件定义](/developer_guide/cpp/events)。
 
 ## 环境准备
 
@@ -64,7 +64,7 @@ xmake
 依赖变更后重新执行一次配置与构建，clangd / IntelliSense 才能解析新的头文件。
 :::
 
-## 编写你的第一个插件
+## 编写你的第一个模组
 
 在 `src/` 下创建源文件（例如 `Main.cpp`）：
 
@@ -130,4 +130,4 @@ xmake
 
 - 查询领地、操作领地、计算价格 → [接口指南](/developer_guide/cpp/api)
 - 监听更多事件、取消操作 → [事件定义](/developer_guide/cpp/events)
-- 不写 C++ 的轻量方案 → [Scripting 开发](/developer_guide/script/builtin/index)、[LSE 脚本开发](/developer_guide/script/lrca/index)
+- 不写 C++ 的轻量方案 → [内置脚本开发](/developer_guide/script/builtin/index)、[LSE 脚本开发](/developer_guide/script/lrca/index)

@@ -1,4 +1,4 @@
-# Leasing Model - 租赁模式
+# 租赁模式
 
 > https://github.com/IceBlcokMC/PLand/issues/154
 
