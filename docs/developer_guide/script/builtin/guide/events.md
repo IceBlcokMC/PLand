@@ -25,7 +25,7 @@ eventBus.unsubscribe(id);
 :::
 
 :::tip land 与 landId
-大多数领地事件带 `land` 属性（领地对象）；少数高频事件只带 `landId`，需要领地对象时用 `LandRegistry.getLandById(landId)` 获取。
+大多数领地事件带 `land` 属性（领地对象）；少数高频事件只带 `landId`，需要领地对象时用 `landRegistry.getLandById(landId)` 获取。
 :::
 
 ## 取消事件

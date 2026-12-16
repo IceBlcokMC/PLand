@@ -29,7 +29,7 @@ constexpr bool isReferenceOnlyType<ll::command::CommandHandle> = true;
 namespace land ::scripting {
 using ll::command::CommandRegistrar;
 decltype(Modules::kScriptCommandRegistrar) Modules::kScriptCommandRegistrar = //
-    jspp::binding::defClass<void>("CommandRegistrar")
+    jspp::binding::defClass<void>("commandRegistrar")
         .instanceProvider(&CommandRegistrar::getServerInstance)
         .func(
             "getOrCreateCommand",

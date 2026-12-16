@@ -9,7 +9,7 @@ declare module "@pland" {
         readonly is3D: boolean;
         /** 领地所在维度 ID */
         readonly dimensionId: number;
-        /** 是否已注册到 LandRegistry */
+        /** 是否已注册到 landRegistry */
         readonly isRegistered: boolean;
         /** 判断当前领地是否为无主领地 */
         readonly isOwnerless: boolean;

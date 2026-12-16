@@ -9,7 +9,7 @@
 namespace land::scripting {
 
 decltype(Modules::kScriptLandRegistry) Modules::kScriptLandRegistry =
-    jspp::binding::defClass<void>("LandRegistry")
+    jspp::binding::defClass<void>("landRegistry")
         .instanceProvider([]() -> auto& { return PLand::getInstance().getLandRegistry(); })
         .func("isAdmin", &LandRegistry::isOperator)
         .func("addAdmin", &LandRegistry::addOperator)

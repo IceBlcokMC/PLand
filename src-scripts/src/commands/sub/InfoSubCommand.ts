@@ -1,6 +1,6 @@
-import { CommandParamKind, CommandRegistrar, type CommandHandle } from "@levilamina";
+import { CommandParamKind, commandRegistrar, type CommandHandle } from "@levilamina";
 import { Player, type CommandOutput } from "@minecraft";
-import { INVALID_LAND_ID, Land, LandRegistry, type LandID } from "@pland";
+import { INVALID_LAND_ID, Land, landRegistry, type LandID } from "@pland";
 import { tr } from "../../i18n/I18n.js";
 import { trLandType, trLeaseState, trOwnershipKind } from "../../i18n/I18nHelper.js";
 import { formatDate, newDateFromNativeTimestamp } from "../../GlobalUtils.js";
@@ -22,11 +22,11 @@ interface QueryInfoArgs {
 function resolveLand(query: QueryInfoArgs) {
     let land = null;
     if (query.id != INVALID_LAND_ID) {
-        land = LandRegistry.getLandById(query.id as bigint);
+        land = landRegistry.getLandById(query.id as bigint);
     }
     if (!land) {
         if (query.player) {
-            land = LandRegistry.getLandAtPosition(query.player.getPosition(), query.player.dimensionId);
+            land = landRegistry.getLandAtPosition(query.player.getPosition(), query.player.dimensionId);
         }
     }
     return land;
@@ -91,8 +91,8 @@ function showSubLandInfo(land: Land, out: CommandOutput) {
 }
 
 export default function initInfoSubCommand(cmd: CommandHandle) {
-    if (!CommandRegistrar.hasEnum(kInfoTypeEnum)) {
-        CommandRegistrar.tryRegisterRuntimeEnum(kInfoTypeEnum, [
+    if (!commandRegistrar.hasEnum(kInfoTypeEnum)) {
+        commandRegistrar.tryRegisterRuntimeEnum(kInfoTypeEnum, [
             ["base", InfoType.Base],
             ["lease", InfoType.Lease],
             ["sub_land", InfoType.SubLand],

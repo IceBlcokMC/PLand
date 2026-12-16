@@ -29,7 +29,7 @@ namespace land::scripting {
 
 using ll::service::PlayerInfo;
 decltype(Modules::kScriptPlayerInfo) Modules::kScriptPlayerInfo = //
-    jspp::binding::defClass<void>("PlayerInfo")
+    jspp::binding::defClass<void>("playerInfo")
         .instanceProvider(PlayerInfo::getInstance)
         // from* -> optional_ref<PlayerInfoEntry> -> TypeConverter<optional_ref<T>> -> TypeConverter<PlayerInfoEntry>
         .func("fromUuid", &PlayerInfo::fromUuid, jspp::binding::ReturnValuePolicy::kCopy)

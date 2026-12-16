@@ -13,5 +13,5 @@ declare module "@levilamina" {
         fromName(name: string): PlayerInfoEntry | null;
     }
 
-    export const PlayerInfo: PlayerInfoAPI;
+    export const playerInfo: PlayerInfoAPI;
 }

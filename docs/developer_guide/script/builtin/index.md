@@ -62,7 +62,7 @@ export default class Entry {
 ```js
 import { eventBus, logger } from "@levilamina";
 import { AbilitiesIndex } from "@minecraft";
-import { LandRegistry, LandRole } from "@pland";
+import { landRegistry, LandRole } from "@pland";
 
 // 由本脚本开启飞行的玩家
 const flying = new Set();
@@ -73,7 +73,7 @@ function grantFly(ev) {
     return;
   }
 
-  const land = LandRegistry.getLandById(ev.landId);
+  const land = landRegistry.getLandById(ev.landId);
   if (!land) {
     return;
   }
@@ -113,7 +113,7 @@ export default class Entry {
 实现要点：
 
 - `PlayerEnterLandEvent` 携带 `ev.player` 与 `ev.landId`，先检查 `canUseAbility(MayFly)`，已有飞行能力的玩家（如创造模式）不做处理
-- 通过 `LandRegistry.getLandById` 取领地对象，`getEffectiveRole` 返回玩家的有效角色；`LandRole.Actor` 表示非成员玩家与非玩家实体，跳过
+- 通过 `landRegistry.getLandById` 取领地对象，`getEffectiveRole` 返回玩家的有效角色；`LandRole.Actor` 表示非成员玩家与非玩家实体，跳过
 - `flying` 集合记录由本脚本开启飞行的玩家，玩家离开领地或断开连接时收回，且只在生存 / 冒险模式下收回，避免覆盖创造模式的飞行状态
 
 ### 加载与测试

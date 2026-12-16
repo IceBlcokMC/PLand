@@ -85,5 +85,5 @@ declare module "@pland" {
          */
         getLandsIntersectingBounds(a: BlockPos, b: BlockPos, dimension: DimensionType): Land[];
     }
-    export const LandRegistry: LandRegistryAPI;
+    export const landRegistry: LandRegistryAPI;
 }

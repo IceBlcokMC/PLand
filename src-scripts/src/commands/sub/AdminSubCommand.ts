@@ -1,6 +1,6 @@
-import { CommandHandle, CommandRegistrar, logger, CommandParamKind, PlayerInfo } from "@levilamina";
+import { CommandHandle, commandRegistrar, logger, CommandParamKind, playerInfo } from "@levilamina";
 import { CommandOutput, CommandOriginType } from "@minecraft";
-import { LandRegistry } from "@pland";
+import { landRegistry } from "@pland";
 import { tr } from "../../i18n/I18n.js";
 
 export default function initAdminSubCommand(cmd: CommandHandle) {
@@ -10,12 +10,12 @@ export default function initAdminSubCommand(cmd: CommandHandle) {
         remove,
     }
 
-    if (!CommandRegistrar.hasEnum(adminOperationName)) {
+    if (!commandRegistrar.hasEnum(adminOperationName)) {
         const r = [
             ["add", AdminOperation.add],
             ["remove", AdminOperation.remove],
         ];
-        CommandRegistrar.tryRegisterRuntimeEnum(adminOperationName, r as [string, number][]);
+        commandRegistrar.tryRegisterRuntimeEnum(adminOperationName, r as [string, number][]);
     }
 
     type BatchOperation = [string, UUID][]; // name, uuid
@@ -23,22 +23,22 @@ export default function initAdminSubCommand(cmd: CommandHandle) {
         for (const [name, uuid] of batchs) {
             switch (oper) {
                 case AdminOperation.add:
-                    if (LandRegistry.isAdmin(uuid)) {
+                    if (landRegistry.isAdmin(uuid)) {
                         output.error(tr("command.admin.add.already", { name }));
                         continue;
                     }
-                    if (LandRegistry.addAdmin(uuid)) {
+                    if (landRegistry.addAdmin(uuid)) {
                         output.success(tr("command.admin.add.success", { name }));
                     } else {
                         output.error(tr("command.admin.add.fail", { name }));
                     }
                     break;
                 case AdminOperation.remove:
-                    if (!LandRegistry.isAdmin(uuid)) {
+                    if (!landRegistry.isAdmin(uuid)) {
                         output.error(tr("command.admin.remove.notAdmin", { name }));
                         continue;
                     }
-                    if (LandRegistry.removeAdmin(uuid)) {
+                    if (landRegistry.removeAdmin(uuid)) {
                         output.success(tr("command.admin.remove.success", { name }));
                     } else {
                         output.error(tr("command.admin.remove.fail", { name }));
@@ -66,7 +66,7 @@ export default function initAdminSubCommand(cmd: CommandHandle) {
                 return;
             }
 
-            const info = PlayerInfo.fromName(name);
+            const info = playerInfo.fromName(name);
             if (!info) {
                 output.error(
                     tr("command.admin.name.notFound", {
@@ -111,7 +111,7 @@ export default function initAdminSubCommand(cmd: CommandHandle) {
                 return;
             }
 
-            const admins = LandRegistry.getAdmins();
+            const admins = landRegistry.getAdmins();
             if (admins.length == 0) {
                 output.error(tr("command.admin.list.empty"));
                 return;
@@ -119,7 +119,7 @@ export default function initAdminSubCommand(cmd: CommandHandle) {
 
             output.success(tr("command.admin.list.count", { count: admins.length }));
             admins.forEach((a) => {
-                const info = PlayerInfo.fromUuid(a);
+                const info = playerInfo.fromUuid(a);
                 output.success(info?.name ?? a);
             });
         });

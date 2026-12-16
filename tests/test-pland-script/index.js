@@ -1,6 +1,6 @@
 import { eventBus, logger, LogLevel } from "@levilamina";
 import { AbilitiesIndex, Player } from "@minecraft";
-import { LandRegistry, LandRole } from "@pland";
+import { landRegistry, LandRole } from "@pland";
 
 export default class Entry {
   onLoad() {
@@ -23,7 +23,7 @@ function example_LandFly() {
   let flying = new Set();
   eventBus.subscribe("PlayerEnterLandEvent", (ev) => {
     if (!ev.player.canUseAbility(AbilitiesIndex.MayFly)) {
-      let land = LandRegistry.getLandById(ev.landId);
+      let land = landRegistry.getLandById(ev.landId);
       if (!land) {
         return;
       }

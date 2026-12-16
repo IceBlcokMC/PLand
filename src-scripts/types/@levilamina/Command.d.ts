@@ -26,7 +26,7 @@ declare module "@levilamina" {
 
         setSoftEnumValues(name: string, values: string[]): boolean;
     }
-    export const CommandRegistrar: CommandRegistrarAPI;
+    export const commandRegistrar: CommandRegistrarAPI;
 
     export class CommandHandle {
         private constructor();

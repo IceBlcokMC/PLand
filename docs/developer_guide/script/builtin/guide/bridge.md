@@ -8,7 +8,7 @@ Bridge 是 `@runtime` 模块提供的跨脚本通信机制：一方导出函数�
 
 ```js
 import { bridge } from "@runtime";
-import { LandRegistry } from "@pland";
+import { landRegistry } from "@pland";
 
 // 导出函数
 bridge.exports("myaddon:calcTax", (price, rate) => price * rate);
@@ -16,7 +16,7 @@ bridge.exports("myaddon:calcTax", (price, rate) => price * rate);
 // 导出对象（类实例只支持方法调用）
 bridge.exports("myaddon:service", {
   getInfo(landId) {
-    const land = LandRegistry.getLandById(landId);
+    const land = landRegistry.getLandById(landId);
     return land ? { id: land.id, name: land.getName() } : null;
   },
 });
