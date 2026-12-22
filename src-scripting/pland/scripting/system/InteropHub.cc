@@ -43,7 +43,9 @@ bool InteropHub::unregisterExportObject(jspp::Engine& engine, Identifier const& 
     if (iter == exports.end()) {
         return false;
     }
-    iter->second.erase(identifier);
+    if (iter->second.erase(identifier) == 0) {
+        return false;
+    }
 
     if (iter->second.empty()) {
         exports.erase(iter);
@@ -52,8 +54,8 @@ bool InteropHub::unregisterExportObject(jspp::Engine& engine, Identifier const& 
     auto iter2 = objects.find(identifier);
     if (iter2 != objects.end()) {
         iter2->second->reset(); // explicitly reset the object
+        objects.erase(iter2);
     }
-    objects.erase(iter2);
     return true;
 }
 
@@ -77,8 +79,8 @@ bool InteropHub::clearExports(jspp::Engine* engine) {
         auto it2 = objects.find(identifier);
         if (it2 != objects.end()) {
             it2->second->reset(); // explicitly reset the object
+            objects.erase(it2);
         }
-        objects.erase(it2);
     }
     exports.erase(iter);
     return true;

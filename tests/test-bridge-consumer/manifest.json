@@ -1,0 +1,14 @@
+{
+    "name": "test-bridge-consumer",
+    "entry": "index.js",
+    "version": "0.0.0",
+    "type": "pland-script",
+    "dependencies": [
+        {
+            "name": "PLand"
+        },
+        {
+            "name": "test-bridge-provider"
+        }
+    ]
+}

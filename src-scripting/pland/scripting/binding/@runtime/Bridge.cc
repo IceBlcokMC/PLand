@@ -56,7 +56,7 @@ Local<Value> unexport(Arguments const& args) {
 /// ---------------- Cross Engine Call ----------------
 
 void ensureRemoteHandle(TrackedExportObjectPtr& handle) {
-    if (handle->getEngine() == nullptr) {
+    if (handle->getEngine() == nullptr || handle->getEngine()->isDestroying() || handle->handle().isEmpty()) {
         throw Exception(
             "Bridge call failed, the target class instance or function has been unexported",
             ExceptionType::ReferenceError
@@ -205,8 +205,9 @@ finally:
 Local<Function> newIsDestroyedWrapper(TrackedExportObjectPtr const& ptr) {
     return Function::newFunction([tracked = std::weak_ptr{ptr}](Arguments const&) -> Local<Value> {
         auto entry = tracked.lock();
-        if (!entry || entry->getEngine() == nullptr || entry->getEngine()->isDestroying()) {
-            return toJs(true); // 链路已断 / 引擎正在死 -> 直接短路返回 true
+        if (!entry || entry->getEngine() == nullptr || entry->getEngine()->isDestroying()
+            || entry->handle().isEmpty()) {
+            return toJs(true); // 链路已断 / 引擎正在死 / 句柄已重置 -> 直接短路返回 true
         }
         bool destroyed  = false;
         bool unexpected = false;
