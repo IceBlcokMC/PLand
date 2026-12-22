@@ -1,12 +1,14 @@
 declare module "@minecraft" {
 
-    export class CommandOrigin {
+    export class CommandOrigin implements jspp_class_builtin_api {
         readonly originType: CommandOriginType
         readonly blockPosition: BlockPos
         readonly worldPosition: Vec3
         readonly player: Player | null
 
         private constructor();
+
+        $isDestroyed(): boolean;
     }
 
     export enum CommandOriginType {
@@ -28,8 +30,10 @@ declare module "@minecraft" {
         ExecuteContext = 15,
     }
 
-    export class CommandOutput {
+    export class CommandOutput implements jspp_class_builtin_api {
         private constructor();
+
+        $isDestroyed(): boolean;
 
         success(fmt: string, ...args: any): void;
 

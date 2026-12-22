@@ -81,8 +81,10 @@ declare type _EventMapping = {
 };
 
 declare module "@levilamina" {
-    export class Event {
+    export class Event implements jspp_class_builtin_api {
         protected constructor();
+
+        $isDestroyed(): boolean;
 
         getId(): string;
     }

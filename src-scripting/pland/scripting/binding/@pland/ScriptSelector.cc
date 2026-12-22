@@ -125,7 +125,7 @@ public:
 } // namespace
 
 decltype(Modules::kScriptAbstractSelector) Modules::kScriptAbstractSelector = //
-    jspp::binding::defClass<ScriptAbstractSelector, std::shared_ptr<ScriptAbstractSelector>>("ISelector")
+    jspp::binding::defClass<ScriptAbstractSelector, std::shared_ptr<ScriptAbstractSelector>>("AbstractSelector")
         .implements<SelectorBase>()
         .implements<ISelector>()
         .ctor<Player&>()

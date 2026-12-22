@@ -1,6 +1,8 @@
 declare module "@pland" {
-    export class LandAABB {
+    export class LandAABB implements jspp_class_builtin_api {
         constructor(min: BlockPos, max: BlockPos);
+
+        $isDestroyed(): boolean;
 
         min: BlockPos;
         max: BlockPos;

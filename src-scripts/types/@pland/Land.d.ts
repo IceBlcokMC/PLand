@@ -1,7 +1,9 @@
 declare module "@pland" {
-    export class Land {
+    export class Land implements jspp_class_builtin_api {
         constructor();
         constructor(aabb: LandAABB, dimension: number, is3D: boolean, owner: UUID);
+
+        $isDestroyed(): boolean;
 
         /** 领地唯一 ID */
         readonly id: LandID;

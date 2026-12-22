@@ -28,8 +28,10 @@ declare module "@levilamina" {
     }
     export const commandRegistrar: CommandRegistrarAPI;
 
-    export class CommandHandle {
+    export class CommandHandle implements jspp_class_builtin_api {
         private constructor();
+
+        $isDestroyed(): boolean;
 
         runtimeOverload(): RuntimeOverload<Params>;
 
@@ -89,8 +91,10 @@ declare module "@levilamina" {
 
     type Params = Record<string, any>;
 
-    export class RuntimeOverload<T extends Params> {
+    export class RuntimeOverload<T extends Params> implements jspp_class_builtin_api {
         private constructor();
+
+        $isDestroyed(): boolean;
 
         optional<N extends string, K extends NonEnumKind>(
             name: N,

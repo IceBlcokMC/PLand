@@ -3,8 +3,10 @@ declare module "@levilamina" {
         [key: string]: string | any;
     };
 
-    export class I18n {
+    export class I18n implements jspp_class_builtin_api {
         constructor();
+
+        $isDestroyed(): boolean;
 
         /**
          * Load lang file

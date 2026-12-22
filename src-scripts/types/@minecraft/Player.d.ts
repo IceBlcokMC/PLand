@@ -8,8 +8,10 @@ declare module "@minecraft" {
         teleport(pos: Vec3, dimension: DimensionType): void;
     }
 
-    export class Player implements Actor {
+    export class Player implements Actor, jspp_class_builtin_api {
         private constructor();
+
+        $isDestroyed(): boolean;
 
         static tryGet(uuid: UUID): Player | null;
         static tryGet(realName: string): Player | null;

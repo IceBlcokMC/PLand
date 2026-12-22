@@ -15,9 +15,11 @@ declare module "@levilamina" {
 
     type _NoDuplicateKey_<T extends Record<string, any>, K extends string> = K extends keyof T ? never : K;
 
-    export class CustomForm<T extends Record<string, CustomFormElementResult> = {}> {
+    export class CustomForm<T extends Record<string, CustomFormElementResult> = {}> implements jspp_class_builtin_api {
         constructor();
         constructor(title: string);
+
+        $isDestroyed(): boolean;
 
         setTitle(title: string): this;
 
@@ -86,8 +88,10 @@ declare module "@levilamina" {
     export type ModalFormResult = optional<ModalFormSelectedButton>;
     export type ModalFormCallback = (player: Player, result: ModalFormResult, cancelReason: FormCancelReason) => void;
 
-    export class ModalForm {
+    export class ModalForm implements jspp_class_builtin_api {
         constructor();
+
+        $isDestroyed(): boolean;
 
         setTitle(title: string): this;
 
@@ -106,8 +110,10 @@ declare module "@levilamina" {
     export type SimpleFormButtonCallback = (player: Player) => void;
     export type SimpleFormCallback = (player: Player, index: number, cancelReason: FormCancelReason) => void;
 
-    export class SimpleForm {
+    export class SimpleForm implements jspp_class_builtin_api {
         constructor();
+
+        $isDestroyed(): boolean;
 
         setTitle(title: string): this;
 
