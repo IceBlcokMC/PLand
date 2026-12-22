@@ -3,15 +3,22 @@ import type {ModalFormCancelReason, Player} from "@minecraft";
 declare module "@levilamina" {
     export type FormCancelReason = optional<ModalFormCancelReason>;
 
-    export type CustomFormElementResult = variant<
-        [null, number, string]// std::monostate, uint64, double, std::string
-    >;
+    /**
+     * 自定义表单元素的结果值
+     * - 输入框、下拉框、步进滑块：string
+     * - 开关：number（0 或 1）
+     * - 滑块：number
+     * - 标题、标签、分割线：null
+     */
+    export type CustomFormElementResult = variant<[null, number, string]>;
     export type CustomFormResult<T extends Record<string, CustomFormElementResult>> = optional<T>;
-    export type CustomFormCallback<T extends Record<string, CustomFormElementResult>> = (
-        player: Player,
-        result: CustomFormResult<T>,
-        cancelReason: FormCancelReason
-    ) => void;
+
+    export interface CustomFormResponse<T extends Record<string, CustomFormElementResult>> {
+        /** 玩家提交的表单结果，取消时为 null */
+        readonly result: CustomFormResult<T>;
+        /** 取消原因，正常提交时为 null */
+        readonly cancelReason: FormCancelReason;
+    }
 
     type _NoDuplicateKey_<T extends Record<string, any>, K extends string> = K extends keyof T ? never : K;
 
@@ -37,56 +44,63 @@ declare module "@levilamina" {
             placeholder: string,
             defaultVal: string,
             tooltip: string
-        ): CustomForm<T & { [P in K]: string }>; // this
+        ): CustomForm<T & { [P in K]: string }>;
 
         appendToggle<K extends string>(
             key: _NoDuplicateKey_<T, K>,
             text: string,
-            defaultVal: boolean, // default: false
+            defaultVal: boolean,
             tooltip: string
-        ): CustomForm<T & { [P in K]: number }>; // this, true: 1, false: 0
+        ): CustomForm<T & { [P in K]: number }>; // true: 1, false: 0
 
         appendDropdown<K extends string>(
             key: _NoDuplicateKey_<T, K>,
             text: string,
             options: string[],
-            defaultVal: number, // default: 0
+            defaultVal: number,
             tooltip: string
-        ): CustomForm<T & { [P in K]: string }>; // this
+        ): CustomForm<T & { [P in K]: string }>;
 
         appendSlider<K extends string>(
             key: _NoDuplicateKey_<T, K>,
             text: string,
             min: number,
             max: number,
-            step: number, // default: 0.0
-            defaultVal: number, // default: 0
+            step: number,
+            defaultVal: number,
             tooltip: string
-        ): CustomForm<T & { [P in K]: number }>; // this
+        ): CustomForm<T & { [P in K]: number }>;
 
         appendStepSlider<K extends string>(
             key: _NoDuplicateKey_<T, K>,
             text: string,
             steps: string[],
-            defaultVal: number, // default: 0
+            defaultVal: number,
             tooltip: string
-        ): CustomForm<T & { [P in K]: string }>; // this
+        ): CustomForm<T & { [P in K]: string }>;
 
-        sendTo(player: Player, callback: CustomFormCallback<T>): this;
-
-        sendUpdate(player: Player, callback: CustomFormCallback<T>): this;
-
-        getFormData(): string;
+        /**
+         * 向玩家发送表单
+         * @param player 接收表单的玩家
+         * @returns 玩家提交或取消后结算的 Promise
+         */
+        sendTo(player: Player): Promise<CustomFormResponse<T>>;
     }
 
 
     export enum ModalFormSelectedButton {
-        Upper = 1, // true
-        Lower = 0, // false
+        Upper = 1,
+        Lower = 0,
     }
 
     export type ModalFormResult = optional<ModalFormSelectedButton>;
-    export type ModalFormCallback = (player: Player, result: ModalFormResult, cancelReason: FormCancelReason) => void;
+
+    export interface ModalFormResponse {
+        /** 玩家选择的按钮，取消时为 null */
+        readonly result: ModalFormResult;
+        /** 取消原因，正常提交时为 null */
+        readonly cancelReason: FormCancelReason;
+    }
 
     export class ModalForm implements jspp_class_builtin_api {
         constructor();
@@ -101,14 +115,23 @@ declare module "@levilamina" {
 
         setLowerButton(text: string): this;
 
-        sendTo(player: Player, callback: ModalFormCallback): this;
-
-        sendUpdate(player: Player, callback: ModalFormCallback): this;
+        /**
+         * 向玩家发送表单
+         * @param player 接收表单的玩家
+         * @returns 玩家提交或取消后结算的 Promise；发送失败时 reject
+         */
+        sendTo(player: Player): Promise<ModalFormResponse>;
     }
 
 
     export type SimpleFormButtonCallback = (player: Player) => void;
-    export type SimpleFormCallback = (player: Player, index: number, cancelReason: FormCancelReason) => void;
+
+    export interface SimpleFormResponse {
+        /** 选中的按钮索引，取消时为 -1 */
+        readonly index: number;
+        /** 取消原因，正常提交时为 null */
+        readonly cancelReason: FormCancelReason;
+    }
 
     export class SimpleForm implements jspp_class_builtin_api {
         constructor();
@@ -126,13 +149,11 @@ declare module "@levilamina" {
         appendDivider(): this;
 
         /**
-         * Append a button to the form
-         * @param  text      The text of the button
-         * @param  imageData The image data of the button
-         * @param  imageType The type of the image (url or path)
-         * @param  callback  The callback of the button
-         * @return SimpleForm&  *this
-         * @note   If the `callback` parameter of sendTo() is set, the callback of the button will be ignored
+         * 追加带图标的按钮
+         * @param text 按钮文本
+         * @param imageData 图片数据（URL 或路径）
+         * @param imageType 图片类型
+         * @param callback 按钮级回调，点击该按钮时由加载器调用
          */
         appendButton(
             text: string,
@@ -142,23 +163,17 @@ declare module "@levilamina" {
         ): this;
 
         /**
-         * Append a button to the form
-         * @param  text      The text of the button
-         * @param  callback  The callback of the button
-         * @return SimpleForm&  *this
-         * @note   If the `callback` parameter of sendTo() is set, the callback of the button will be ignored
+         * 追加按钮
+         * @param text 按钮文本
+         * @param callback 按钮级回调，点击该按钮时由加载器调用
          */
         appendButton(text: string, callback: SimpleFormButtonCallback | null): this;
 
         /**
-         * Send the form to the player
-         * @param  player    The player to receive the form
-         * @param  callback  The callback of the form(if set, the callback of the button will be ignored)
-         * @return SimpleForm&  *this
-         * @note   If `callback` is set, the callbacks of each buttons will be ignored
+         * 向玩家发送表单
+         * @param player 接收表单的玩家
+         * @returns 玩家选择或取消后结算的 Promise
          */
-        sendTo(player: Player, callback: SimpleFormCallback | null): this;
-
-        sendUpdate(player: Player, callback: SimpleFormCallback | null): this;
+        sendTo(player: Player): Promise<SimpleFormResponse>;
     }
 }
