@@ -26,7 +26,7 @@ if has_config("devtool") then
     add_requires("imgui_color_text_edit")
 end
 if has_config("scripting") then
-    add_requires("jspp e69373c3e90179cb1c07f60534ef9e9e13b5f4c8")
+    add_requires("jspp f5ca506a7c580d6a8ae94cbc58796ae255a0ac56")
 end
 
 

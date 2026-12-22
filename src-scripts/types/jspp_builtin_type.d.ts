@@ -30,6 +30,6 @@ declare type reference_wrapper<T> = T;
 
 declare type filesystem_path = string;
 
-declare interface jspp_class_bultin_api {
+declare interface jspp_class_builtin_api {
   $isDestroyed(): boolean;
 }

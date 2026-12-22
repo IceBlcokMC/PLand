@@ -6,25 +6,6 @@
 
 namespace land::scripting {
 
-
-TrackedExportEntry::TrackedExportEntry(jspp::Engine* engine, jspp::Local<jspp::Value> const& obj) : engine_(engine) {
-    kind_ = obj->kind();
-    object_.reset(obj);
-    this->track(engine);
-}
-jspp::Engine*            TrackedExportEntry::engine() const { return engine_; }
-jspp::ValueKind          TrackedExportEntry::kind() const { return kind_; }
-jspp::Local<jspp::Value> TrackedExportEntry::object() const { return object_.get(); }
-void                     TrackedExportEntry::invalidate() {
-    object_.reset();
-    engine_ = nullptr;
-}
-void TrackedExportEntry::onEngineDestroy() { invalidate(); }
-std::shared_ptr<TrackedExportEntry>
-TrackedExportEntry::create(jspp::Engine* engine, jspp::Local<jspp::Value> const& obj) {
-    return std::make_shared<TrackedExportEntry>(engine, obj);
-}
-
 InteropHub::InteropHub() = default;
 InteropHub::~InteropHub() { clearAll(); }
 
@@ -39,10 +20,13 @@ bool InteropHub::hasExport(jspp::Engine* engine, Identifier const& identifier) c
 }
 
 ll::Expected<> InteropHub::registerExportObject(
-    jspp::Engine&                   engine,
-    Identifier const&               identifier,
-    jspp::Local<jspp::Value> const& object
+    jspp::Engine&                    engine,
+    Identifier const&                identifier,
+    jspp::Local<jspp::Object> const& object
 ) {
+    if (identifier.empty()) {
+        return ll::makeStringError("The identifier cannot be empty");
+    }
     if (hasExport(&engine, identifier)) {
         return ll::makeStringError("The identifier '{}' is already in use"_tr(identifier));
     }
@@ -50,7 +34,7 @@ ll::Expected<> InteropHub::registerExportObject(
         return ll::makeStringError("The identifier '{}' is already used by another engine"_tr(identifier));
     }
     exports[&engine].insert(identifier);
-    objects.emplace(identifier, TrackedExportEntry::create(&engine, object));
+    objects.emplace(identifier, TrackedExportObject::create(object));
     return {};
 }
 
@@ -67,13 +51,13 @@ bool InteropHub::unregisterExportObject(jspp::Engine& engine, Identifier const& 
 
     auto iter2 = objects.find(identifier);
     if (iter2 != objects.end()) {
-        iter2->second->invalidate(); // explicitly invalidate the object
+        iter2->second->reset(); // explicitly reset the object
     }
     objects.erase(iter2);
     return true;
 }
 
-TrackedExportEntryPtr InteropHub::getExportObject(Identifier const& identifier) {
+TrackedExportObjectPtr InteropHub::getExportObject(Identifier const& identifier) {
     auto iter = objects.find(identifier);
     if (iter == objects.end()) {
         return nullptr;
@@ -92,7 +76,7 @@ bool InteropHub::clearExports(jspp::Engine* engine) {
     for (auto const& identifier : iter->second) {
         auto it2 = objects.find(identifier);
         if (it2 != objects.end()) {
-            it2->second->invalidate(); // explicitly invalidate the object
+            it2->second->reset(); // explicitly reset the object
         }
         objects.erase(it2);
     }

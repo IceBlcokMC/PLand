@@ -7,7 +7,7 @@ declare module "@pland" {
      * 抽象选区器
      * @note 此类为抽象基类，需要重写并实现 selectNext, tick 函数
      */
-    export abstract class AbstractSelector implements jspp_class_bultin_api {
+    export abstract class AbstractSelector implements jspp_class_builtin_api {
         /**
          * @param player 此选区器绑定的玩家
          */
@@ -108,7 +108,7 @@ declare module "@pland" {
      * 两点选区器(通用实现)
      * @note 此类为通用实现，可以处理任意两点的选区，比如线段、对角线、矩形等
      */
-    export abstract class TwoPointSelector implements jspp_class_bultin_api {
+    export abstract class TwoPointSelector implements jspp_class_builtin_api {
         constructor(player: Player, options: TwoPointSelectorOptions);
 
         $isDestroyed(): boolean;

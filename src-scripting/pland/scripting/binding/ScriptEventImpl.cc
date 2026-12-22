@@ -63,13 +63,13 @@ class ScriptEvent final : public ll::event::Cancellable<ll::event::Event>, publi
     uint8_t*      mPubPayloadBuffer{nullptr}; // the payload of the event
     size_t        mPubPayloadSize{0};         // the size of the payload
 
-    void cleanup() {
-        helper::unsafe_StructuredCloneFreeBuffer(mPubEngine, mPubPayloadBuffer); // free payload
+    void freeBuffer() {
+        helper::structured_clone_free_buf(mPubEngine, mPubPayloadBuffer); // free payload
         mPubPayloadBuffer = nullptr;
         mPubPayloadSize   = 0;
     }
 
-    void onEngineDestroy() override { cleanup(); }
+    void onReset(jspp::Engine*) override { freeBuffer(); }
 
     struct BufferTransfer {
         uint8_t*      buffer{nullptr};
@@ -95,7 +95,7 @@ class ScriptEvent final : public ll::event::Cancellable<ll::event::Event>, publi
           engine(engine) {}
         ~BufferTransfer() {
             if (buffer) {
-                helper::unsafe_StructuredCloneFreeBuffer(engine, buffer);
+                helper::structured_clone_free_buf(engine, buffer);
             }
         }
     };
@@ -118,7 +118,7 @@ public:
 
         this->track(&mPubEngine); // track engine to free payload when engine is destroyed
     }
-    ~ScriptEvent() override { cleanup(); }
+    ~ScriptEvent() override { freeBuffer(); }
 
     std::string const& pluginName() const { return mPubPluginName; }
 
@@ -133,7 +133,7 @@ public:
         }
 
         jspp::Local<jspp::Value> val;
-        helper::unsafe_StructuredCloneBufferToValue(
+        helper::unsafe_structured_clone_buf_to_val(
             self->mPubEngine,
             self->mPubPayloadBuffer,
             self->mPubPayloadSize,
@@ -158,15 +158,12 @@ public:
 
         auto   newPayload = args[0];
         size_t len{0};
-        auto   buf = helper::unsafe_StructuredCloneToBuffer(*engine, newPayload, len);
+        auto   buf = helper::structured_clone_to_buf(*engine, newPayload, len);
         if (!buf) [[unlikely]] {
             throw jspp::Exception{"Failed to clone payload"};
         }
 
-        if (self->mPubPayloadBuffer) {
-            helper::unsafe_StructuredCloneFreeBuffer(self->mPubEngine, self->mPubPayloadBuffer);
-        }
-
+        self->freeBuffer(); // free old buffer
         self->mPubPayloadBuffer = buf;
         self->mPubPayloadSize   = len;
         return {};
@@ -183,7 +180,7 @@ public:
         auto engine  = args.engine();
 
         size_t len{0};
-        auto   buf = helper::unsafe_StructuredCloneToBuffer(*engine, payload, len);
+        auto   buf = helper::structured_clone_to_buf(*engine, payload, len);
         if (!buf) [[unlikely]] {
             throw jspp::Exception{"Failed to clone payload"};
         }

@@ -47,7 +47,7 @@ declare module "@runtime" {
     type _Assert2 = Assert<SerializableValue extends TypeMap[keyof TypeMap] ? true : false>;
 
     // func
-    type RemoteFunction = (...args: SerializableValue[]) => SerializableValue;
+    type RemoteFunction = ((...args: SerializableValue[]) => SerializableValue) & jspp_class_builtin_api;
 
     // instance
     type CheckFunction<F> = F extends (...args: infer A) => infer R
@@ -72,7 +72,7 @@ declare module "@runtime" {
           ? CheckService<T>
           : { error: "not-exportable"; got: T };
 
-    type RemoteObject = Record<string, RemoteFunction>;
+    type RemoteObject = Record<string, RemoteFunction> & jspp_class_builtin_api;
     type Exportable = RemoteFunction | RemoteObject;
 
     type Identifier = `${string}:${string}`;
@@ -89,7 +89,9 @@ declare module "@runtime" {
          * @param obj object to export
          *
          * @throws {Error} if the identifier is already in use
+         *                 if the identifier is empty
          *                 if the object is not a function or object
+         *                 if the object is an Array, Promise or Proxy
          *                 if the argument count is not 2
          *
          * @note Class instances only support method calls
@@ -117,6 +119,9 @@ declare module "@runtime" {
          *
          * @note All parameters and return values for remote calls through the bridge
          *       use structured clone, and cross-script references are not supported.
+         *
+         * @note Imported functions and objects provide `$isDestroyed()` to check
+         *       whether the target is still valid.
          */
         imports(identifier: Identifier): Exportable | null;
     }
