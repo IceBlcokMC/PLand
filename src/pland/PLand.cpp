@@ -25,6 +25,7 @@
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/selector/SelectorManager.h"
 #include "pland/service/ServiceLocator.h"
+#include "pland/service/v2/ServiceBootstrap.h"
 
 
 #ifdef LD_DEVTOOL
@@ -75,7 +76,8 @@ struct PLand::Impl {
 
     ll::event::ListenerPtr mConfigReloadListener{nullptr};
 
-    std::unique_ptr<service::ServiceLocator> mServiceLocator{nullptr};
+    std::unique_ptr<service::ServiceLocator>   mServiceLocator{nullptr};
+    std::unique_ptr<service::ServiceBootstrap> mServiceBootstrap{nullptr};
 
 #ifdef LD_DEVTOOL
     std::unique_ptr<devtool::DevToolApp> mDevToolApp{nullptr};
@@ -199,6 +201,14 @@ bool PLand::enable() {
 
     mImpl->mServiceLocator = std::make_unique<service::ServiceLocator>(*this);
 
+    mImpl->mServiceBootstrap = std::make_unique<service::ServiceBootstrap>(*this);
+    if (auto res = mImpl->mServiceBootstrap->init(); !res) {
+        res.error().log(getSelf().getLogger());
+        (void)mImpl->mServiceBootstrap->teardown();
+        mImpl->mServiceBootstrap.reset();
+        return false;
+    }
+
     mImpl->mConfigReloadListener = ll::event::EventBus::getInstance().emplaceListener<event::ConfigReloadEvent>(
         [this](event::ConfigReloadEvent& ev [[maybe_unused]]) {
             (void)internal::interceptor::InterceptorConfig::load(getSelf().getConfigDir());
@@ -206,6 +216,12 @@ bool PLand::enable() {
             mImpl->mEventListener->reload();
 
             EconomySystem::getInstance().reload();
+
+            if (mImpl->mServiceBootstrap) {
+                if (auto res = mImpl->mServiceBootstrap->reload(); !res) {
+                    res.error().log(getSelf().getLogger());
+                }
+            }
 
             mImpl->mTelemetry->onConfigUpdated();
             if (ConfigProvider::isTelemetryEnabled()) {
@@ -259,6 +275,13 @@ bool PLand::disable() {
 
     mImpl->mTelemetry.reset();
 
+    if (mImpl->mServiceBootstrap) {
+        if (auto res = mImpl->mServiceBootstrap->teardown(); !res) {
+            res.error().log(logger);
+        }
+        mImpl->mServiceBootstrap.reset();
+    }
+
     mImpl->mServiceLocator.reset();
 
     logger.debug("Destroying resources...");
@@ -311,6 +334,8 @@ bool PLand::saveConfig() {
 
 ll::thread::ThreadPoolExecutor& PLand::getThreadPool() const { return *mImpl->mThreadPoolExecutor; }
 service::ServiceLocator&        PLand::getServiceLocator() const { return *mImpl->mServiceLocator; }
+service::ServiceBootstrap&      PLand::getServiceBootstrap() const { return *mImpl->mServiceBootstrap; }
+service::LandService&           PLand::getLandService() const { return mImpl->mServiceBootstrap->getLandService(); }
 
 #ifdef LD_DEVTOOL
 void PLand::setDevToolVisible(bool visible) {

@@ -19,6 +19,7 @@ namespace land {
 namespace service {
 class LandHierarchyService;
 class LandManagementService;
+class LandService;
 } // namespace service
 
 namespace observer {
@@ -358,6 +359,7 @@ private:
     friend class TransactionContext;
     friend service::LandHierarchyService;
     friend service::LandManagementService;
+    friend service::LandService;
 };
 
 

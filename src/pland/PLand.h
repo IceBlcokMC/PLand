@@ -7,7 +7,9 @@
 
 namespace land::service {
 class ServiceLocator;
-}
+class ServiceBootstrap;
+class LandService;
+} // namespace land::service
 
 namespace ll::thread {
 class ThreadPoolExecutor;
@@ -49,6 +51,9 @@ public: /* public */
     LDNDAPI ll::thread::ThreadPoolExecutor& getThreadPool() const;
 
     LDNDAPI service::ServiceLocator& getServiceLocator() const;
+
+    LDNDAPI service::ServiceBootstrap& getServiceBootstrap() const;
+    LDNDAPI service::LandService& getLandService() const;
 
     LDNDAPI internal::SafeTeleport& getSafeTeleport() const;
 
