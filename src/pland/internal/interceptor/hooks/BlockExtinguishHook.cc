@@ -18,7 +18,6 @@
 namespace land::internal::interceptor {
 
 // https://github.com/IceBlcokMC/PLand/issues/70
-// BDS 26.60：在 ECS 回调中记录触发者，只拦截方块消耗，保留原版灭火逻辑。
 namespace {
 
 using SnowContacts = InsideBlockWithPosAndBlockComponent<PowderSnowBlockFlag>;
@@ -37,9 +36,8 @@ bool canConsume(Actor* actor, BlockSource& region, BlockPos const& pos) {
 
 using namespace ll::memory_literals;
 
-// createServerSideClearFireSystem 的 tick 和 singleTick 共用此回调。
-// LL 未展开接触列表的布局，直接传回原函数，由它逐格调用 clearFire。
-//(MCNAPI，暂时先用特征码,以下同理)
+
+// InsidePowderSnowBlockSystem::createServerSideClearFireSystem 内部的 ECS 回调
 LL_STATIC_HOOK(
     PowderSnowTickHook,
     ll::memory::HookPriority::Normal,
@@ -53,7 +51,7 @@ LL_STATIC_HOOK(
     origin(contacts, owner);
 }
 
-// PowderSnowBlock::clearFire
+// PowderSnowBlock::clearFire MCNAPI，暂时先用特征码,以下同理
 LL_STATIC_HOOK(
     PowderSnowClearFireHook,
     ll::memory::HookPriority::Normal,
@@ -82,13 +80,12 @@ LL_STATIC_HOOK(
     origin(owner);
 }
 
-// CauldronBlock::setLiquidLevel
+
 LL_TYPE_INSTANCE_HOOK(
     CauldronClearFireHook,
     ll::memory::HookPriority::Normal,
     CauldronBlock,
-    "55 41 57 41 56 41 54 56 57 53 48 83 EC 70 48 8D 6C 24 70 48 C7 45 F8 FE FF FF FF "
-    "44 89 CB 4C 89 C6 48 89 D7 48 8B 02 48 8B 40 10 48 89 D1 4C 89 C2"_sig,
+    &CauldronBlock::setLiquidLevel,
     void,
     BlockSource&       region,
     BlockPos const&    pos,
