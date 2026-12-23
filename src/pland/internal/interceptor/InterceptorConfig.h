@@ -79,6 +79,7 @@ struct InterceptorConfig {
         bool FallingBlockActorTickHook{true};      // 重力方块下落
         bool DispenserLiquidDispenseHook{true};    // 发射器倾倒液体(边界)
         bool KineticDamageHook{true};              // 矛冲刺命中(动能伤害)
+        bool FireworkDamageHook{true};             // 焰火火箭对生物造成伤害
         bool VegetationPatchPlaceHook{true};       // 苔藓生长(植被斑块面积检查)
         bool FrostWalkerHook{true};                // 冰霜行者冻结水
         bool PowderSnowClearFireHook{true};        // 玩家灭火消耗细雪

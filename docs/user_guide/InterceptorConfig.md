@@ -88,6 +88,7 @@ PLand 通过**拦截游戏事件**来强制领地权限（比如：非领地成�
     "FallingBlockActorTickHook": true, // 领地上方重力方块下落
     "DispenserLiquidDispenseHook": true, // 发射器领地边界倾倒液体
     "KineticDamageHook": true, // 矛冲刺命中
+    "FireworkDamageHook": true, // 烟花火箭造成伤害
     "VegetationPatchPlaceHook": true, // 苔藓生长
     "FrostWalkerHook": true, // 冰霜行者拦截
     "PowderSnowClearFireHook": true, // 灭火消耗细雪方块
