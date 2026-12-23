@@ -71,6 +71,7 @@
     "allowUseRangedWeapon": "Allow Using Ranged Weapons (Bow/Crossbow)",
     "allowTriggerDripleaf": "Allow Trigger Big Dripleaf",
     "allowFrostWalker": "Allow Freezing Water with Frost Walker",
+    "allowExtinguishPowderSnow": "Consume Powder Snow to Extinguish Fire",
     "$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$col": "Auto-collected Text",
     "无主领地仅允许领地管理员管理": "Only land administrators can manage ownerless land",
     "请选择有效的玩家作为领地主": "Select a valid player as the land owner",

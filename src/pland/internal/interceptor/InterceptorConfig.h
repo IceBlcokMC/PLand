@@ -22,7 +22,7 @@ struct HashedStringEq {
 };
 
 struct InterceptorConfig {
-    inline static constexpr int SchemaVersion = 8;
+    inline static constexpr int SchemaVersion = 9;
 
     int version = SchemaVersion;
     struct Listeners {
@@ -81,6 +81,8 @@ struct InterceptorConfig {
         bool KineticDamageHook{true};              // 矛冲刺命中(动能伤害)
         bool VegetationPatchPlaceHook{true};       // 苔藓生长(植被斑块面积检查)
         bool FrostWalkerHook{true};                // 冰霜行者冻结水
+        bool PowderSnowClearFireHook{true};        // 玩家灭火消耗细雪
+        bool CauldronClearFireHook{true};          // 玩家灭火消耗炼药锅内的水或细雪
     } hooks;
 
     struct Rules {

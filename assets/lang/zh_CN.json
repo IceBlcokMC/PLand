@@ -71,6 +71,7 @@
   "allowUseRangedWeapon": "允许使用远程武器(弓/弩)",
   "allowTriggerDripleaf": "允许触发大型垂滴叶",
   "allowFrostWalker": "允许冰霜行者冻结水",
+  "allowExtinguishPowderSnow": "灭火消耗细雪",
   "$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$col": "自动收集的文本",
   "无主领地仅允许领地管理员管理": "无主领地仅允许领地管理员管理",
   "请选择有效的玩家作为领地主": "请选择有效的玩家作为领地主",

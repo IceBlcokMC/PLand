@@ -31,7 +31,7 @@ PLand 通过**拦截游戏事件**来强制领地权限（比如：非领地成�
 
 ```json
 {
-  "version": 8, // 配置文件版本
+  "version": 9, // 配置文件版本
   "listeners": {
     // 事件监听器开关 true 为开启，false 为关闭
     "PlayerDestroyBlockEvent": true, // 玩家破坏方块事件
@@ -89,7 +89,9 @@ PLand 通过**拦截游戏事件**来强制领地权限（比如：非领地成�
     "DispenserLiquidDispenseHook": true, // 发射器领地边界倾倒液体
     "KineticDamageHook": true, // 矛冲刺命中
     "VegetationPatchPlaceHook": true, // 苔藓生长
-    "FrostWalkerHook": true // 冰霜行者拦截
+    "FrostWalkerHook": true, // 冰霜行者拦截
+    "PowderSnowClearFireHook": true, // 灭火消耗细雪方块
+    "CauldronClearFireHook": true // 灭火消耗炼药锅内的水或细雪
   },
   "rules": {
     "mob": {
@@ -236,6 +238,7 @@ PLand 使用 Hook 来**修补**一些事件监听器覆盖不到的越权问题�
 | `editFlowerPot`            | 编辑花盆                                                                    |
 | `allowUseRangedWeapon`     | 允许使用远程武器(弓/弩)                                                     |
 | `allowFrostWalker`         | 允许冰霜行者冻结水                                                          |
+| `allowExtinguishPowderSnow` | 灭火消耗细雪方块或炼药锅内的水、细雪。                       |
 
 **示例**：
 默认情况下，`minecraft:flint_and_steel`（打火石）需要 `useFlintAndSteel` 权限。如果您想让它需要 `allowPlace` 权限，您可以这样修改：

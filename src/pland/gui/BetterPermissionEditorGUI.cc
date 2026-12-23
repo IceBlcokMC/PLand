@@ -116,6 +116,7 @@ constexpr std::array<GUI::RolePermField, ll::reflection::member_count_v<RolePerm
      GUI::MemberField<&RolePerms::allowUseRangedWeapon>{},
      GUI::MemberField<&RolePerms::allowTriggerDripleaf>{},
      GUI::MemberField<&RolePerms::allowFrostWalker>{},
+     GUI::MemberField<&RolePerms::allowExtinguishPowderSnow>{},
      }
 };
 
