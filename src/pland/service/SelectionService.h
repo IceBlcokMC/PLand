@@ -15,7 +15,8 @@ class SelectorBase;
 namespace land::service {
 
 
-class SelectionService {
+/// 废弃：选区不再单独封装服务，调用方直接使用 SelectorManager
+class [[deprecated("SelectionService is deprecated, use SelectorManager directly instead")]] SelectionService {
     struct Impl;
     std::unique_ptr<Impl> impl;
 

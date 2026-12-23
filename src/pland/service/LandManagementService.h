@@ -40,7 +40,9 @@ enum class DeletePolicy : uint8_t {
 };
 
 // NOTE: 领地管理权限（领地主或领地管理员）由本服务校验
-class LandManagementService {
+/// 废弃：状态检查迁至 LandPolicy，新业务使用 service/v2 的 LandService
+class [[deprecated("LandManagementService is deprecated, use LandPolicy and service::LandService instead")]]
+LandManagementService {
     struct Impl;
     std::unique_ptr<Impl> impl;
 
