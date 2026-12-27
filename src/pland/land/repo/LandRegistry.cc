@@ -13,6 +13,7 @@
 #include "pland/aabb/LandAABB.h"
 #include "pland/enums/LandRole.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandHierarchy.h"
 #include "pland/land/LandTemplatePermTable.h"
 #include "pland/land/observer/LandEventPublisher.h"
 #include "pland/land/repo/LandContext.h"
@@ -523,21 +524,8 @@ LandRegistry::LandRegistry(PLand& mod) : impl(std::make_unique<Impl>()) {
             }
         }
 
-        std::stack<std::pair<std::shared_ptr<Land>, int>> stack{};
         for (auto& root : familyTreeRoot) {
-            stack.emplace(root, 0);
-
-            while (!stack.empty()) {
-                auto [curr, level] = stack.top();
-                stack.pop();
-
-                curr->_setCachedNestedLevel(level);
-                if (curr->hasSubLand()) {
-                    for (auto& child : getLands(curr->getSubLandIDs())) {
-                        stack.emplace(child, level + 1);
-                    }
-                }
-            }
+            LandHierarchy::updateNestedLevels(*this, root, 0);
         }
         logger.info("构建完成，共处理 {} 个领地组", familyTreeRoot.size());
     }

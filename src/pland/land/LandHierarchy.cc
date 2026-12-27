@@ -1,4 +1,4 @@
-#include "LandHierarchyService.h"
+#include "LandHierarchy.h"
 
 #include "pland/land/Land.h"
 #include "pland/land/policy/LandPolicy.h"
@@ -7,28 +7,20 @@
 
 #include "ll/api/i18n/I18n.h"
 
+#include <stack>
+
 namespace land {
-namespace service {
 
-
-struct LandHierarchyService::Impl {
-    LandRegistry& mLandRegistry;
-};
-
-LandHierarchyService::LandHierarchyService(LandRegistry& registry) : impl(std::make_unique<Impl>(registry)) {}
-LandHierarchyService::~LandHierarchyService() {}
-
-ll::Expected<> LandHierarchyService::ensureBoughtLand(std::shared_ptr<Land> const& land) {
-    return LandPolicy::validateBoughtLand(land, ll::i18n::getDefaultLocaleCode());
-}
-
-ll::Expected<>
-LandHierarchyService::attachSubLand(std::shared_ptr<Land> const& parent, std::shared_ptr<Land> const& sub) {
-    if (auto expected = LandPolicy::validateSubLandRelation(parent, sub, *this, ll::i18n::getDefaultLocaleCode());
+ll::Expected<> LandHierarchy::attachSubLand(
+    LandRegistry&                registry,
+    std::shared_ptr<Land> const& parent,
+    std::shared_ptr<Land> const& sub
+) {
+    if (auto expected = LandPolicy::validateSubLandRelation(parent, sub, registry, ll::i18n::getDefaultLocaleCode());
         !expected) {
         return expected;
     }
-    auto result = impl->mLandRegistry.executeTransaction({parent, sub}, [&](TransactionContext& ctx) -> bool {
+    auto result = registry.executeTransaction({parent, sub}, [&](TransactionContext& ctx) -> bool {
         if (sub->getId() == INVALID_LAND_ID) {
             ctx.allocateId(sub); // 分配ID
         }
@@ -46,7 +38,7 @@ LandHierarchyService::attachSubLand(std::shared_ptr<Land> const& parent, std::sh
     return result;
 }
 
-ll::Expected<> LandHierarchyService::deleteSubLand(std::shared_ptr<Land> const& sub) {
+ll::Expected<> LandHierarchy::deleteSubLand(LandRegistry& registry, std::shared_ptr<Land> const& sub) {
     if (auto expected = LandPolicy::validateBoughtLand(sub, ll::i18n::getDefaultLocaleCode()); !expected) {
         return expected;
     }
@@ -54,13 +46,13 @@ ll::Expected<> LandHierarchyService::deleteSubLand(std::shared_ptr<Land> const& 
         return ll::makeStringError("The land type does not match the required type");
     }
 
-    auto parent = getParent(sub);
+    auto parent = getParentLand(registry, sub);
     if (!parent) {
         return ll::makeStringError("The parent land is null");
     }
 
     // isSubLand 约束 sub 必须为最底层，那么 sub 后面没有任何节点，这里不需要更新层级缓存
-    return impl->mLandRegistry.executeTransaction({parent, sub}, [&](TransactionContext& context) -> bool {
+    return registry.executeTransaction({parent, sub}, [&](TransactionContext& context) -> bool {
         std::erase_if(parent->_getContext().subLandIds, [&](LandID id) { return id == sub->getId(); });
         parent->markDirty();
         context.markForRemoval(sub);
@@ -68,7 +60,7 @@ ll::Expected<> LandHierarchyService::deleteSubLand(std::shared_ptr<Land> const& 
     });
 }
 
-ll::Expected<> LandHierarchyService::deleteLandRecursive(std::shared_ptr<Land> const& land) {
+ll::Expected<> LandHierarchy::deleteLandRecursive(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     if (auto expected = LandPolicy::validateBoughtLand(land, ll::i18n::getDefaultLocaleCode()); !expected) {
         return expected;
     }
@@ -79,14 +71,14 @@ ll::Expected<> LandHierarchyService::deleteLandRecursive(std::shared_ptr<Land> c
 
     std::shared_ptr<Land> parent{nullptr}; // 当前领地的父节点
     if (land->hasParentLand()) {
-        parent = getParent(land);
+        parent = getParentLand(registry, land);
         txnParticipants.insert(parent);
     }
 
-    auto removalTargets = getSelfAndDescendants(land);
+    auto removalTargets = getSelfAndDescendants(registry, land);
     txnParticipants.insert(removalTargets.begin(), removalTargets.end());
 
-    return impl->mLandRegistry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
+    return registry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
         // 擦除父领地中的记录
         if (parent) {
             std::erase_if(parent->_getContext().subLandIds, [&](LandID const& id) { return id == land->getId(); });
@@ -101,7 +93,8 @@ ll::Expected<> LandHierarchyService::deleteLandRecursive(std::shared_ptr<Land> c
     });
 }
 
-ll::Expected<> LandHierarchyService::deleteParentLandAndPromoteChildren(std::shared_ptr<Land> const& parent) {
+ll::Expected<>
+LandHierarchy::deleteParentLandAndPromoteChildren(LandRegistry& registry, std::shared_ptr<Land> const& parent) {
     if (auto expected = LandPolicy::validateBoughtLand(parent, ll::i18n::getDefaultLocaleCode()); !expected) {
         return expected;
     }
@@ -110,12 +103,12 @@ ll::Expected<> LandHierarchyService::deleteParentLandAndPromoteChildren(std::sha
     }
     std::unordered_set<std::shared_ptr<Land>> txnParticipants; // 事务参与者
 
-    auto subs = getSubLands(parent);
+    auto subs = getSubLands(registry, parent);
 
     txnParticipants.insert(parent);
     txnParticipants.insert(subs.begin(), subs.end());
 
-    auto result = impl->mLandRegistry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
+    auto result = registry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
         for (auto& sub : subs) {
             sub->_getContext().parentLandId = INVALID_LAND_ID;
             sub->markDirty();
@@ -128,13 +121,14 @@ ll::Expected<> LandHierarchyService::deleteParentLandAndPromoteChildren(std::sha
         // 而 parent 名下的子领地的层级为1，现在进行了提权，整个树 subs[i] 需要进行 -1 操作
         auto top = parent->getNestedLevel();
         for (auto& sub : subs) {
-            updateLevels(sub, top);
+            updateNestedLevels(registry, sub, top);
         }
     }
     return result;
 }
 
-ll::Expected<> LandHierarchyService::deleteMixLandAndTransferChildren(std::shared_ptr<Land> const& mixLand) {
+ll::Expected<>
+LandHierarchy::deleteMixLandAndTransferChildren(LandRegistry& registry, std::shared_ptr<Land> const& mixLand) {
     if (auto expected = LandPolicy::validateBoughtLand(mixLand, ll::i18n::getDefaultLocaleCode()); !expected) {
         return expected;
     }
@@ -143,8 +137,8 @@ ll::Expected<> LandHierarchyService::deleteMixLandAndTransferChildren(std::share
     }
     std::unordered_set<std::shared_ptr<Land>> txnParticipants; // 事务参与者
 
-    auto parent = getParent(mixLand);
-    auto subs   = getSubLands(mixLand);
+    auto parent = getParentLand(registry, mixLand);
+    auto subs   = getSubLands(registry, mixLand);
 
     assert(parent != nullptr); // mixLand 必须有父节点
 
@@ -152,7 +146,7 @@ ll::Expected<> LandHierarchyService::deleteMixLandAndTransferChildren(std::share
     txnParticipants.insert(mixLand);
     txnParticipants.insert(subs.begin(), subs.end());
 
-    auto result = impl->mLandRegistry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
+    auto result = registry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
         std::erase_if(parent->_getContext().subLandIds, [&](LandID const& id) { return id == mixLand->getId(); });
         context.markForRemoval(mixLand); // 移除 mixLand
         parent->markDirty();
@@ -171,43 +165,47 @@ ll::Expected<> LandHierarchyService::deleteMixLandAndTransferChildren(std::share
         // 现在 mixLand 被移除，其子领地层级为 minLand + 1，需要 -1 操作
         auto mix = mixLand->getNestedLevel();
         for (auto& sub : subs) {
-            updateLevels(sub, mix);
+            updateNestedLevels(registry, sub, mix);
         }
     }
     return result;
 }
 
-std::shared_ptr<Land> LandHierarchyService::getParent(std::shared_ptr<Land> const& land) const {
+std::shared_ptr<Land> LandHierarchy::getParentLand(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     if (land->isParentLand() || !land->hasParentLand()) {
         return nullptr;
     }
-    return impl->mLandRegistry.getLand(land->getParentLandID());
+    return registry.getLand(land->getParentLandID());
 }
-std::vector<std::shared_ptr<Land>> LandHierarchyService::getSubLands(std::shared_ptr<Land> const& land) const {
+
+std::vector<std::shared_ptr<Land>>
+LandHierarchy::getSubLands(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     if (!land->hasSubLand()) {
         return {};
     }
-    return impl->mLandRegistry.getLands(land->getSubLandIDs());
+    return registry.getLands(land->getSubLandIDs());
 }
-int LandHierarchyService::getNestedLevel(std::shared_ptr<Land> const& land) const {
+
+int LandHierarchy::getNestedLevel(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     if (!land->hasParentLand()) {
         return 0;
     }
 
     std::stack<std::shared_ptr<Land>> stack;
-    stack.push(getParent(land));
+    stack.push(getParentLand(registry, land));
     int level = 0;
     while (!stack.empty()) {
         auto curr = stack.top();
         stack.pop();
         level++;
         if (curr->hasParentLand()) {
-            stack.push(getParent(curr));
+            stack.push(getParentLand(registry, curr));
         }
     }
     return level;
 }
-void LandHierarchyService::updateLevels(std::shared_ptr<Land> const& root, int rootLevel) {
+
+void LandHierarchy::updateNestedLevels(LandRegistry& registry, std::shared_ptr<Land> const& root, int rootLevel) {
     std::stack<std::pair<std::shared_ptr<Land>, int>> stack;
     stack.push({root, rootLevel});
 
@@ -218,33 +216,32 @@ void LandHierarchyService::updateLevels(std::shared_ptr<Land> const& root, int r
         curr->_setCachedNestedLevel(level);
 
         if (curr->hasSubLand()) {
-            for (auto& child : getSubLands(curr)) {
+            for (auto& child : getSubLands(registry, curr)) {
                 stack.push({child, level + 1});
             }
         }
     }
 }
 
-
-std::shared_ptr<Land> LandHierarchyService::getRoot(std::shared_ptr<Land> const& land) const {
+std::shared_ptr<Land> LandHierarchy::getRootLand(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     if (!land->hasParentLand()) {
         return land;
     }
     std::shared_ptr<Land> cur = land;
-    while (auto parent = getParent(cur)) {
+    while (auto parent = getParentLand(registry, cur)) {
         cur = parent;
     }
     return cur;
 }
 
-std::unordered_set<std::shared_ptr<Land>> LandHierarchyService::getFamilyTree(std::shared_ptr<Land> const& land) const {
-    auto root = getRoot(land);
-    return getSelfAndDescendants(root);
+std::unordered_set<std::shared_ptr<Land>>
+LandHierarchy::getFamilyTree(LandRegistry& registry, std::shared_ptr<Land> const& land) {
+    auto root = getRootLand(registry, land);
+    return getSelfAndDescendants(registry, root);
 }
 
-
 ll::coro::Generator<std::shared_ptr<Land>>
-LandHierarchyService::getDescendants(std::shared_ptr<Land> const& land) const {
+LandHierarchy::iterateDescendants(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     std::stack<std::shared_ptr<Land>> stack;
     stack.push(land);
     while (!stack.empty()) {
@@ -252,13 +249,15 @@ LandHierarchyService::getDescendants(std::shared_ptr<Land> const& land) const {
         stack.pop();
         co_yield current;
         if (current->hasSubLand()) {
-            for (auto& ptr : getSubLands(current)) {
+            for (auto& ptr : getSubLands(registry, current)) {
                 stack.push(ptr);
             }
         }
     }
 }
-ll::coro::Generator<std::shared_ptr<Land>> LandHierarchyService::getAncestors(std::shared_ptr<Land> const& land) const {
+
+ll::coro::Generator<std::shared_ptr<Land>>
+LandHierarchy::iterateAncestors(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     std::stack<std::shared_ptr<Land>> stack;
     stack.push(land);
     while (!stack.empty()) {
@@ -266,33 +265,27 @@ ll::coro::Generator<std::shared_ptr<Land>> LandHierarchyService::getAncestors(st
         stack.pop();
         co_yield cur;
         if (cur->hasParentLand()) {
-            stack.push(getParent(cur));
+            stack.push(getParentLand(registry, cur));
         }
     }
 }
 
 std::unordered_set<std::shared_ptr<Land>>
-LandHierarchyService::getSelfAndAncestors(std::shared_ptr<Land> const& land) const {
+LandHierarchy::getSelfAndAncestors(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     std::unordered_set<std::shared_ptr<Land>> parentLands;
-    for (auto ptr : getAncestors(land)) {
+    for (auto ptr : iterateAncestors(registry, land)) {
         parentLands.insert(ptr);
     }
     return parentLands;
 }
 
 std::unordered_set<std::shared_ptr<Land>>
-LandHierarchyService::getSelfAndDescendants(std::shared_ptr<Land> const& land) const {
+LandHierarchy::getSelfAndDescendants(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     std::unordered_set<std::shared_ptr<Land>> descendants;
-    for (auto ptr : getDescendants(land)) {
+    for (auto ptr : iterateDescendants(registry, land)) {
         descendants.insert(ptr);
     }
     return descendants;
 }
 
-ll::Expected<>
-LandHierarchyService::ensureSubLandLegal(std::shared_ptr<Land> const& parent, std::shared_ptr<Land> const& sub) {
-    return LandPolicy::validateSubLandRelation(parent, sub, *this, ll::i18n::getDefaultLocaleCode());
-}
-
-} // namespace service
 } // namespace land

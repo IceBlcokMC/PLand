@@ -1,9 +1,8 @@
 #include "LandTreeViewer.h"
 #include "fmt/compile.h"
 #include "pland/PLand.h"
+#include "pland/land/LandHierarchy.h"
 #include "pland/land/repo/LandRegistry.h"
-#include "pland/service/LandHierarchyService.h"
-#include "pland/service/ServiceLocator.h"
 #include <algorithm>
 #include <fmt/core.h>
 #include <utility>
@@ -12,19 +11,19 @@
 namespace devtool::viewer {
 
 // --- 配置常量 ---
-static const float NODE_W  = 180.0f;
-static const float NODE_H  = 90.0f;
-static const float SPACE_X = 30.0f;
-static const float SPACE_Y = 120.0f;
+static float const NODE_W  = 180.0f;
+static float const NODE_H  = 90.0f;
+static float const SPACE_X = 30.0f;
+static float const SPACE_Y = 120.0f;
 
 // 颜色定义
-static const ImU32 C_BG     = IM_COL32(32, 32, 32, 255);
-static const ImU32 C_GRID   = IM_COL32(200, 200, 200, 40);
-static const ImU32 C_LINK   = IM_COL32(255, 255, 255, 180);
-static const ImU32 C_ORD    = IM_COL32(100, 200, 100, 255); // Green
-static const ImU32 C_PARENT = IM_COL32(200, 100, 100, 255); // Red
-static const ImU32 C_MIX    = IM_COL32(200, 200, 100, 255); // Yellow
-static const ImU32 C_SUB    = IM_COL32(100, 150, 250, 255); // Blue
+static ImU32 const C_BG     = IM_COL32(32, 32, 32, 255);
+static ImU32 const C_GRID   = IM_COL32(200, 200, 200, 40);
+static ImU32 const C_LINK   = IM_COL32(255, 255, 255, 180);
+static ImU32 const C_ORD    = IM_COL32(100, 200, 100, 255); // Green
+static ImU32 const C_PARENT = IM_COL32(200, 100, 100, 255); // Red
+static ImU32 const C_MIX    = IM_COL32(200, 200, 100, 255); // Yellow
+static ImU32 const C_SUB    = IM_COL32(100, 150, 250, 255); // Blue
 
 
 LandTreeViewer::LandTreeViewer(std::string title, land::LandID rootId) : IWindow(std::move(title)), mRootId(rootId) {}
@@ -36,9 +35,7 @@ void LandTreeViewer::render() {
     }
     ImGui::Text("Viewing Hierarchy Root: %lld", mRootId);
 
-    auto& locator          = land::PLand::getInstance().getServiceLocator();
-    auto& hierarchyService = locator.getLandHierarchyService();
-    auto& registry         = land::PLand::getInstance().getLandRegistry();
+    auto& registry = land::PLand::getInstance().getLandRegistry();
 
     // 获取根领地对象
     std::shared_ptr<land::Land> rootLand = registry.getLand(mRootId);
@@ -48,7 +45,7 @@ void LandTreeViewer::render() {
     }
 
     // 构建树结构 (即时模式)
-    mLayoutRoot = _buildTree(rootLand, hierarchyService);
+    mLayoutRoot = _buildTree(rootLand, registry);
     if (!mLayoutRoot) return;
 
     // 计算布局
@@ -73,8 +70,8 @@ void LandTreeViewer::render() {
         canvas_sz,
         ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight
     );
-    const bool is_hovered = ImGui::IsItemHovered();
-    const bool is_active  = ImGui::IsItemActive();
+    bool const is_hovered = ImGui::IsItemHovered();
+    bool const is_active  = ImGui::IsItemActive();
 
     // Pan (右键拖拽)
     if (is_active && ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f)) {
@@ -134,7 +131,7 @@ void LandTreeViewer::render() {
 }
 
 std::unique_ptr<LandTreeViewer::NodeLayout>
-LandTreeViewer::_buildTree(std::shared_ptr<land::Land> const& root, land::service::LandHierarchyService& service) {
+LandTreeViewer::_buildTree(std::shared_ptr<land::Land> const& root, land::LandRegistry& registry) {
     auto node   = std::make_unique<NodeLayout>();
     node->land  = root;
     node->width = 0;
@@ -142,11 +139,11 @@ LandTreeViewer::_buildTree(std::shared_ptr<land::Land> const& root, land::servic
     node->y     = 0;
 
     if (root->hasSubLand()) {
-        auto subLands = service.getSubLands(root);
+        auto subLands = land::LandHierarchy::getSubLands(registry, root);
         node->children.reserve(subLands.size());
         for (auto& sub : subLands) {
             // 递归构建
-            node->children.push_back(_buildTree(sub, service));
+            node->children.push_back(_buildTree(sub, registry));
         }
     }
     return node;
@@ -196,7 +193,7 @@ void LandTreeViewer::_drawLink(
     ImDrawList*   dl,
     NodeLayout*   parent,
     NodeLayout*   child,
-    const ImVec2& origin,
+    ImVec2 const& origin,
     float         scale
 ) {
     ImVec2 p1 = ImVec2(origin.x + parent->x * scale, origin.y + (parent->y + NODE_H) * scale); // Parent Bottom
@@ -208,7 +205,7 @@ void LandTreeViewer::_drawLink(
     dl->AddBezierCubic(p1, cp1, cp2, p2, C_LINK, 2.0f * scale);
 }
 
-void LandTreeViewer::_drawNode(ImDrawList* dl, NodeLayout* node, const ImVec2& origin, float scale) {
+void LandTreeViewer::_drawNode(ImDrawList* dl, NodeLayout* node, ImVec2 const& origin, float scale) {
     float w = NODE_W * scale;
     float h = NODE_H * scale;
     float x = origin.x + node->x * scale - (w / 2.0f); // 转换中心坐标到左上角

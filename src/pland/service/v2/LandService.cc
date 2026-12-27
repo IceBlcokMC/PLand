@@ -16,9 +16,9 @@
 #include "pland/events/player/PlayerTransferLandEvent.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandHierarchy.h"
 #include "pland/land/LandResizeSettlement.h"
 #include "pland/land/repo/LandRegistry.h"
-#include "pland/service/LandHierarchyService.h"
 #include "pland/service/LandPriceService.h"
 
 #include "ll/api/event/EventBus.h"
@@ -31,15 +31,11 @@
 namespace land::service {
 
 struct LandService::Impl {
-    LandRegistry&         mRegistry;
-    LandHierarchyService& mHierarchy;
-    LandPriceService&     mPrice;
-    bool                  mInitialized{false};
+    LandRegistry&     mRegistry;
+    LandPriceService& mPrice;
+    bool              mInitialized{false};
 
-    Impl(PLand& mod, LandHierarchyService& hierarchy, LandPriceService& price)
-    : mRegistry(mod.getLandRegistry()),
-      mHierarchy(hierarchy),
-      mPrice(price) {}
+    Impl(PLand& mod, LandPriceService& price) : mRegistry(mod.getLandRegistry()), mPrice(price) {}
 
     ll::Expected<> applyRefundSettlement(
         std::shared_ptr<Land> const& land,
@@ -77,19 +73,20 @@ struct LandService::Impl {
         switch (policy) {
         case LandRemovalPolicy::CurrentOnly:
             deleted.insert(land);
-            res = land->isOrdinaryLand() ? mRegistry.removeOrdinaryLand(land) : mHierarchy.deleteSubLand(land);
+            res = land->isOrdinaryLand() ? mRegistry.removeOrdinaryLand(land)
+                                         : LandHierarchy::deleteSubLand(mRegistry, land);
             break;
         case LandRemovalPolicy::Recursive:
-            deleted = mHierarchy.getSelfAndDescendants(land);
-            res     = mHierarchy.deleteLandRecursive(land);
+            deleted = LandHierarchy::getSelfAndDescendants(mRegistry, land);
+            res     = LandHierarchy::deleteLandRecursive(mRegistry, land);
             break;
         case LandRemovalPolicy::PromoteChildren:
             deleted.insert(land);
-            res = mHierarchy.deleteParentLandAndPromoteChildren(land);
+            res = LandHierarchy::deleteParentLandAndPromoteChildren(mRegistry, land);
             break;
         case LandRemovalPolicy::TransferChildren:
             deleted.insert(land);
-            res = mHierarchy.deleteMixLandAndTransferChildren(land);
+            res = LandHierarchy::deleteMixLandAndTransferChildren(mRegistry, land);
             break;
         }
         if (res) {
@@ -164,8 +161,7 @@ struct LandService::Impl {
     }
 };
 
-LandService::LandService(PLand& mod, LandHierarchyService& hierarchy, LandPriceService& price)
-: impl(std::make_unique<Impl>(mod, hierarchy, price)) {}
+LandService::LandService(PLand& mod, LandPriceService& price) : impl(std::make_unique<Impl>(mod, price)) {}
 
 LandService::~LandService() { (void)teardown(); }
 
@@ -210,8 +206,7 @@ bool LandService::canResizeLand(Player& player, std::shared_ptr<Land> const& lan
 }
 
 bool LandService::canDeleteLand(Player& player, std::shared_ptr<Land> const& land, LandRemovalPolicy policy) const {
-    return LandPolicy::validateDelete(player, land, policy, impl->mRegistry, impl->mHierarchy, impl->mPrice)
-        .has_value();
+    return LandPolicy::validateDelete(player, land, policy, impl->mRegistry, impl->mPrice).has_value();
 }
 
 ll::Expected<LandRefundSettlement>
@@ -277,7 +272,7 @@ LandService::createSubLand(Player& player, std::shared_ptr<Land> const& parent, 
     auto localeCode = player.getLocaleCode();
     range.canonicalize();
 
-    if (auto res = LandPolicy::validateCreateSub(player, parent, range, impl->mRegistry, impl->mHierarchy); !res) {
+    if (auto res = LandPolicy::validateCreateSub(player, parent, range, impl->mRegistry); !res) {
         return ll::forwardError(res.error());
     }
 
@@ -303,7 +298,7 @@ LandService::createSubLand(Player& player, std::shared_ptr<Land> const& parent, 
     }
 
     sub->setLastOriginalPurchasePrice(cost);
-    if (auto res = impl->mHierarchy.attachSubLand(parent, sub); !res) {
+    if (auto res = LandHierarchy::attachSubLand(impl->mRegistry, parent, sub); !res) {
         (void)economy->add(player.getUuid(), cost);
         return ll::forwardError(res.error());
     }
@@ -350,7 +345,7 @@ ll::Expected<> LandService::resizeLand(Player& player, std::shared_ptr<Land> con
 }
 
 ll::Expected<> LandService::deleteLand(Player& player, std::shared_ptr<Land> land, LandRemovalPolicy policy) {
-    auto settlement = LandPolicy::validateDelete(player, land, policy, impl->mRegistry, impl->mHierarchy, impl->mPrice);
+    auto settlement = LandPolicy::validateDelete(player, land, policy, impl->mRegistry, impl->mPrice);
     if (!settlement) {
         return ll::forwardError(settlement.error());
     }

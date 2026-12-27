@@ -1,19 +1,20 @@
 #include "LandPriceService.h"
 
-#include "LandHierarchyService.h"
 #include "pland/economy/PriceCalculate.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandHierarchy.h"
+#include "pland/land/repo/LandRegistry.h"
 #include "pland/utils/TimeUtils.h"
 
 namespace land {
 namespace service {
 
 struct LandPriceService::Impl {
-    LandHierarchyService& mHierarchyService;
+    LandRegistry& mRegistry;
 };
 
-LandPriceService::LandPriceService(LandHierarchyService& service) : impl(std::make_unique<Impl>(service)) {}
+LandPriceService::LandPriceService(LandRegistry& registry) : impl(std::make_unique<Impl>(registry)) {}
 LandPriceService::~LandPriceService() = default;
 
 int64_t LandPriceService::calculatePriceRecursively(
@@ -22,7 +23,7 @@ int64_t LandPriceService::calculatePriceRecursively(
 ) const {
     int64_t result = 0;
 
-    auto iter = impl->mHierarchyService.getDescendants(land);
+    auto iter = LandHierarchy::iterateDescendants(impl->mRegistry, land);
     for (auto i : iter) {
         if (!func) {
             result += i->getLastOriginalPurchasePrice();

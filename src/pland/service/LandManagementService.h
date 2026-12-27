@@ -25,7 +25,6 @@ class LandResizeSelector;
 class LandRegistry;
 } // namespace land
 namespace land::service {
-class LandHierarchyService;
 class LandPriceService;
 class SelectionService;
 } // namespace land::service
@@ -43,12 +42,7 @@ LandManagementService {
     std::unique_ptr<Impl> impl;
 
 public:
-    LandManagementService(
-        LandRegistry&         registry,
-        SelectionService&     selectionService,
-        LandHierarchyService& hierarchyService,
-        LandPriceService&     priceService
-    );
+    LandManagementService(LandRegistry& registry, SelectionService& selectionService, LandPriceService& priceService);
     ~LandManagementService();
 
     LD_DISABLE_COPY_AND_MOVE(LandManagementService);

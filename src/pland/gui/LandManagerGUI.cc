@@ -21,9 +21,9 @@
 #include "pland/infra/Overload.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandHierarchy.h"
 #include "pland/land/policy/LandPolicy.h"
 #include "pland/land/repo/LandRegistry.h"
-#include "pland/service/LandHierarchyService.h"
 #include "pland/service/LandManagementService.h"
 #include "pland/service/LandPriceService.h"
 #include "pland/service/LeasingService.h"
@@ -58,7 +58,7 @@ void LandManagerGUI::sendMainMenu(Player& player, std::shared_ptr<Land> land) {
 
     std::string subContent{};
     {
-        auto& hierarchyService = locator.getLandHierarchyService();
+        auto& registry = instance.getLandRegistry();
         switch (land->getType()) {
         case LandType::Ordinary:
             break;
@@ -69,15 +69,16 @@ void LandManagerGUI::sendMainMenu(Player& player, std::shared_ptr<Land> land) {
             subContent += "下属子领地数量: {}\n父领地ID: {}\n父领地名称: {}"_trl(
                 localeCode,
                 land->getSubLandIDs().size(),
-                hierarchyService.getParent(land)->getId(),
-                hierarchyService.getParent(land)->getName()
+                LandHierarchy::getParentLand(registry, land)->getId(),
+                LandHierarchy::getParentLand(registry, land)->getName()
             );
             break;
         case LandType::Sub:
             subContent += "父领地ID: {}\n父领地名称: {}"_trl(
                 localeCode,
-                land->hasParentLand() ? (std::to_string(hierarchyService.getParent(land)->getId())) : "null",
-                land->hasParentLand() ? hierarchyService.getParent(land)->getName() : "null"
+                land->hasParentLand() ? (std::to_string(LandHierarchy::getParentLand(registry, land)->getId()))
+                                      : "null",
+                land->hasParentLand() ? LandHierarchy::getParentLand(registry, land)->getName() : "null"
             );
             break;
         }

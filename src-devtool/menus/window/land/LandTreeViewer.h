@@ -10,9 +10,6 @@
 
 namespace land {
 class LandRegistry;
-namespace service {
-class LandHierarchyService;
-}
 } // namespace land
 
 namespace devtool::viewer {
@@ -35,14 +32,13 @@ private:
     };
 
     // 布局计算
-    std::unique_ptr<NodeLayout>
-          _buildTree(std::shared_ptr<land::Land> const& root, land::service::LandHierarchyService& service);
-    float _calculateSubtreeWidth(NodeLayout* node);
-    void  _assignCoordinates(NodeLayout* node, float x_offset, float y_depth);
+    std::unique_ptr<NodeLayout> _buildTree(std::shared_ptr<land::Land> const& root, land::LandRegistry& registry);
+    float                       _calculateSubtreeWidth(NodeLayout* node);
+    void                        _assignCoordinates(NodeLayout* node, float x_offset, float y_depth);
 
     // 渲染辅助
-    void _drawLink(ImDrawList* dl, NodeLayout* parent, NodeLayout* child, const ImVec2& origin, float scale);
-    void _drawNode(ImDrawList* dl, NodeLayout* node, const ImVec2& origin, float scale);
+    void _drawLink(ImDrawList* dl, NodeLayout* parent, NodeLayout* child, ImVec2 const& origin, float scale);
+    void _drawNode(ImDrawList* dl, NodeLayout* node, ImVec2 const& origin, float scale);
 
 private:
     land::LandID mRootId{land::INVALID_LAND_ID};

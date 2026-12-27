@@ -7,13 +7,11 @@
 
 namespace land {
 class LandAABB;
-}
-namespace land {
+class LandRegistry;
 class Land;
-}
+} // namespace land
 namespace land {
 namespace service {
-class LandHierarchyService;
 
 class LandPriceService final {
     struct Impl;
@@ -21,7 +19,7 @@ class LandPriceService final {
 
 public:
     LD_DISABLE_COPY_AND_MOVE(LandPriceService)
-    explicit LandPriceService(LandHierarchyService& service);
+    explicit LandPriceService(LandRegistry& registry);
     ~LandPriceService();
 
     /**

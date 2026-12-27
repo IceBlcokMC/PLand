@@ -16,9 +16,6 @@ namespace land {
 
 class Land;
 class LandRegistry;
-namespace service {
-class LandHierarchyService;
-}
 
 /**
  * @brief 领地创建验证器
@@ -39,27 +36,23 @@ public:
     LDNDAPI static ll::Expected<>
     validateCreateOrdinaryLand(LandRegistry& registry, Player& player, std::shared_ptr<Land> land);
 
-    LDNDAPI static ll::Expected<>
-    validateChangeLandRange(LandRegistry& registry, std::shared_ptr<Land> land, LandAABB newRange, std::string_view locale = {});
-
-    LDNDAPI static ll::Expected<> validateCreateSubLand(
-        Player&                        player,
-        std::shared_ptr<Land>          land,
-        LandAABB const&                subRange,
-        LandRegistry&                  registry,
-        service::LandHierarchyService& service
+    LDNDAPI static ll::Expected<> validateChangeLandRange(
+        LandRegistry&         registry,
+        std::shared_ptr<Land> land,
+        LandAABB              newRange,
+        std::string_view      locale = {}
     );
+
+    LDNDAPI static ll::Expected<>
+    validateCreateSubLand(Player& player, std::shared_ptr<Land> land, LandAABB const& subRange, LandRegistry& registry);
 
 public:
     /**
      * @brief 确保玩家领地数量未超限
      * @param locale 用于 i18n 错误消息，默认使用内置语言
      */
-    LDNDAPI static ll::Expected<> ensurePlayerLandCountNotExceeded(
-        LandRegistry&      registry,
-        mce::UUID const&   uuids,
-        std::string_view   locale = {}
-    );
+    LDNDAPI static ll::Expected<>
+    ensurePlayerLandCountNotExceeded(LandRegistry& registry, mce::UUID const& uuids, std::string_view locale = {});
 
     /**
      * @brief 确保领地不在禁止范围内
@@ -92,7 +85,7 @@ public:
 
     /**
      * @brief 确保子领地位置合法(相对于父领地)
-     * @param hierarchyService 领地层级服务
+     * @param registry 领地注册表
      * @param land 父领地 (相对于 sub 的父领地)
      * @param subRange 子领地
      * @note 满足下列所有条件:
@@ -101,10 +94,10 @@ public:
      * @note 3. 子领地与其它家族成员的距离不能小于最小间距要求。
      */
     LDNDAPI static ll::Expected<> ensureSubLandPositionIsLegal(
-        service::LandHierarchyService& hierarchyService,
-        std::shared_ptr<Land> const&   land,
-        LandAABB const&                subRange,
-        std::string_view               locale = {}
+        LandRegistry&                registry,
+        std::shared_ptr<Land> const& land,
+        LandAABB const&              subRange,
+        std::string_view             locale = {}
     );
 };
 

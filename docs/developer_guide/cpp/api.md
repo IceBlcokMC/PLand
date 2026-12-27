@@ -15,17 +15,17 @@ PLand 的公开 C++ API 在头文件中以 `LDAPI` 宏标记（`__declspec(dllim
 
 ## 核心类
 
-| 类名                   | 命名空间        | 描述                                       |
-| :--------------------- | :-------------- | :----------------------------------------- |
-| `PLand`                | `land`          | 模组主入口（单例），提供各子系统的访问器   |
-| `LandRegistry`         | `land`          | 领地注册表，领地存储与查询的核心           |
-| `Land`                 | `land`          | 领地代理类，封装领地数据                   |
-| `LandAABB` / `LandPos` | `land`          | 领地范围 / 坐标                            |
-| `PriceCalculate`       | `land`          | 价格表达式解析与计算                       |
-| `EconomySystem`        | `land`          | 经济系统，封装 EconomyBridge 双经济后端    |
-| `SelectorManager`      | `land`          | 选区管理器，负责圈地与范围修改任务         |
-| `DrawHandleManager`    | `land`          | 领地绘制管理，按玩家分配绘制句柄           |
-| `ServiceLocator`       | `land::service` | 服务定位器，持有全部 Service               |
+| 类名                   | 命名空间        | 描述                                     |
+| :--------------------- | :-------------- | :--------------------------------------- |
+| `PLand`                | `land`          | 模组主入口（单例），提供各子系统的访问器 |
+| `LandRegistry`         | `land`          | 领地注册表，领地存储与查询的核心         |
+| `Land`                 | `land`          | 领地代理类，封装领地数据                 |
+| `LandAABB` / `LandPos` | `land`          | 领地范围 / 坐标                          |
+| `PriceCalculate`       | `land`          | 价格表达式解析与计算                     |
+| `EconomySystem`        | `land`          | 经济系统，封装 EconomyBridge 双经济后端  |
+| `SelectorManager`      | `land`          | 选区管理器，负责圈地与范围修改任务       |
+| `DrawHandleManager`    | `land`          | 领地绘制管理，按玩家分配绘制句柄         |
+| `ServiceLocator`       | `land::service` | 服务定位器，持有全部 Service             |
 
 `PLand`、`SelectorManager`、`DrawHandleManager` 等资源均由模组主入口管理，通过 `PLand::getInstance()` 获取。
 
@@ -147,7 +147,7 @@ v0.18 起，领地的高层操作由 Service 提供，全部通过 `PLand::getIn
 | Service                 | 作用                                 |
 | :---------------------- | :----------------------------------- |
 | `LandManagementService` | 领地管理（创建、删除、转让、成员等） |
-| `LandHierarchyService`  | 子领地层级管理                       |
+| `LandHierarchy`         | 子领地层级管理                       |
 | `LandPriceService`      | 价格计算                             |
 | `LeasingService`        | 租赁管理                             |
 | `SelectionService`      | 选区任务管理                         |

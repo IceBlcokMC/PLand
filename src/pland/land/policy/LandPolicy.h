@@ -24,7 +24,6 @@ enum class LandRemovalPolicy : uint8_t;
 enum class LandRole : uint8_t;
 
 namespace service {
-class LandHierarchyService;
 class LandPriceService;
 } // namespace service
 
@@ -67,11 +66,10 @@ public:
 
     /// 子领地创建完整检查：前置检查 + 范围合法性、父领地范围内与间距
     LDNDAPI static ll::Expected<> validateCreateSub(
-        Player&                        player,
-        std::shared_ptr<Land> const&   parent,
-        LandAABB const&                range,
-        LandRegistry&                  registry,
-        service::LandHierarchyService& hierarchy
+        Player&                      player,
+        std::shared_ptr<Land> const& parent,
+        LandAABB const&              range,
+        LandRegistry&                registry
     );
 
     /// 范围调整前置检查：管理权限、普通领地、非租赁
@@ -84,12 +82,11 @@ public:
 
     /// 删除检查：操作权限与租赁状态、删除策略与领地类型匹配、层级删除要求买断制、下属无主领地限制、退款资格（租赁领地不退款）
     LDNDAPI static ll::Expected<LandRefundSettlement> validateDelete(
-        Player&                        player,
-        std::shared_ptr<Land> const&   land,
-        LandRemovalPolicy              policy,
-        LandRegistry&                  registry,
-        service::LandHierarchyService& hierarchy,
-        service::LandPriceService&     price
+        Player&                      player,
+        std::shared_ptr<Land> const& land,
+        LandRemovalPolicy            policy,
+        LandRegistry&                registry,
+        service::LandPriceService&   price
     );
 
     /// 转为无主检查：管理权限、功能开关、管理员限制、仅普通领地、非无主非租赁、待迁移归属拒绝、退款资格
@@ -204,10 +201,10 @@ public:
 
     /// 子领地关系检查：双方为买断制领地、子领地为 3D 普通领地、与父领地同维度并满足位置规则
     LDNDAPI static ll::Expected<> validateSubLandRelation(
-        std::shared_ptr<Land> const&   parent,
-        std::shared_ptr<Land> const&   sub,
-        service::LandHierarchyService& hierarchy,
-        std::string_view               locale
+        std::shared_ptr<Land> const& parent,
+        std::shared_ptr<Land> const& sub,
+        LandRegistry&                registry,
+        std::string_view             locale
     );
 };
 

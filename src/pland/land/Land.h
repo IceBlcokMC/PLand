@@ -17,7 +17,6 @@ class UUID;
 
 namespace land {
 namespace service {
-class LandHierarchyService;
 class LandManagementService;
 class LandService;
 } // namespace service
@@ -357,7 +356,7 @@ private:
 
     friend class LandRegistry;
     friend class TransactionContext;
-    friend service::LandHierarchyService;
+    friend class LandHierarchy;
     friend service::LandManagementService;
     friend service::LandService;
 };

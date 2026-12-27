@@ -1,5 +1,4 @@
 #include "LandManagementService.h"
-#include "LandHierarchyService.h"
 #include "LandPriceService.h"
 
 #include "ll/api/coro/CoroTask.h"
@@ -18,6 +17,7 @@
 #include "pland/events/player/PlayerTransferLandEvent.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandHierarchy.h"
 #include "pland/land/LandRefundSettlement.h"
 #include "pland/land/LandResizeSettlement.h"
 #include "pland/land/policy/LandPolicy.h"
@@ -44,10 +44,9 @@ namespace land {
 namespace service {
 
 struct LandManagementService::Impl {
-    LandRegistry&         mRegistry;
-    SelectionService&     mSelectionService;
-    LandHierarchyService& mHierarchyService;
-    LandPriceService&     mPriceService;
+    LandRegistry&     mRegistry;
+    SelectionService& mSelectionService;
+    LandPriceService& mPriceService;
 
     [[deprecated]] ll::event::ListenerPtr mLegacyOwnerMigrationListener;
 
@@ -71,12 +70,11 @@ struct LandManagementService::Impl {
 };
 
 LandManagementService::LandManagementService(
-    LandRegistry&         registry,
-    SelectionService&     selectionService,
-    LandHierarchyService& hierarchyService,
-    LandPriceService&     priceService
+    LandRegistry&     registry,
+    SelectionService& selectionService,
+    LandPriceService& priceService
 )
-: impl(std::make_unique<Impl>(registry, selectionService, hierarchyService, priceService)) {
+: impl(std::make_unique<Impl>(registry, selectionService, priceService)) {
     // TODO: 移除此监听器
     // 虽然 v0.18.0 移除了对 iLand 数据转换的支持，但依然可能有残存的数据未转换
     // 因此这里仅作临时转换处理，待基本无旧数据后，移除此监听器
@@ -264,8 +262,7 @@ LandManagementService::setLandTeleportPos(Player& player, std::shared_ptr<Land> 
     return {};
 }
 ll::Expected<> LandManagementService::deleteLand(Player& player, std::shared_ptr<Land> ptr, DeletePolicy policy) {
-    auto settlement =
-        LandPolicy::validateDelete(player, ptr, policy, impl->mRegistry, impl->mHierarchyService, impl->mPriceService);
+    auto settlement = LandPolicy::validateDelete(player, ptr, policy, impl->mRegistry, impl->mPriceService);
     if (!settlement) {
         return ll::forwardError(settlement.error());
     }
@@ -467,11 +464,10 @@ ll::Expected<> LandManagementService::_ensureAndAttachSubLand(
     std::shared_ptr<Land> parent,
     std::shared_ptr<Land> sub
 ) {
-    auto expected =
-        LandPolicy::validateCreateSub(player, parent, sub->getAABB(), impl->mRegistry, impl->mHierarchyService);
+    auto expected = LandPolicy::validateCreateSub(player, parent, sub->getAABB(), impl->mRegistry);
     if (expected) {
         // 验证通过，进行附加操作
-        expected = impl->mHierarchyService.attachSubLand(parent, sub);
+        expected = LandHierarchy::attachSubLand(impl->mRegistry, parent, sub);
     }
 
     if (!expected) {
@@ -506,19 +502,19 @@ LandManagementService::_processDeleteLand(Player& player, std::shared_ptr<Land> 
     case DeletePolicy::CurrentOnly:
         influence.insert(land);
         expected = land->isOrdinaryLand() ? impl->mRegistry.removeOrdinaryLand(land)
-                                          : impl->mHierarchyService.deleteSubLand(land);
+                                          : LandHierarchy::deleteSubLand(impl->mRegistry, land);
         break;
     case DeletePolicy::Recursive:
-        influence = impl->mHierarchyService.getSelfAndDescendants(land);
-        expected  = impl->mHierarchyService.deleteLandRecursive(land);
+        influence = LandHierarchy::getSelfAndDescendants(impl->mRegistry, land);
+        expected  = LandHierarchy::deleteLandRecursive(impl->mRegistry, land);
         break;
     case DeletePolicy::PromoteChildren:
         influence.insert(land);
-        expected = impl->mHierarchyService.deleteParentLandAndPromoteChildren(land);
+        expected = LandHierarchy::deleteParentLandAndPromoteChildren(impl->mRegistry, land);
         break;
     case DeletePolicy::TransferChildren:
         influence.insert(land);
-        expected = impl->mHierarchyService.deleteMixLandAndTransferChildren(land);
+        expected = LandHierarchy::deleteMixLandAndTransferChildren(impl->mRegistry, land);
         break;
     }
     if (expected) {

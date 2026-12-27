@@ -4,10 +4,10 @@
 #include "pland/enums/LeaseState.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandHierarchy.h"
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/land/validator/LandCreateValidator.h"
 #include "pland/land/validator/StringValidator.h"
-#include "pland/service/LandHierarchyService.h"
 #include "pland/service/LandPriceService.h"
 #include "pland/utils/TimeUtils.h"
 
@@ -122,14 +122,13 @@ LandPolicy::validateCreateSub(Player& player, std::shared_ptr<Land> const& paren
 }
 
 ll::Expected<> LandPolicy::validateCreateSub(
-    Player&                        player,
-    std::shared_ptr<Land> const&   parent,
-    LandAABB const&                range,
-    LandRegistry&                  registry,
-    service::LandHierarchyService& hierarchy
+    Player&                      player,
+    std::shared_ptr<Land> const& parent,
+    LandAABB const&              range,
+    LandRegistry&                registry
 ) {
     return validateCreateSub(player, parent, registry).and_then([&]() {
-        return LandCreateValidator::validateCreateSubLand(player, parent, range, registry, hierarchy);
+        return LandCreateValidator::validateCreateSubLand(player, parent, range, registry);
     });
 }
 
@@ -159,12 +158,11 @@ ll::Expected<> LandPolicy::validateResize(
 }
 
 ll::Expected<LandRefundSettlement> LandPolicy::validateDelete(
-    Player&                        player,
-    std::shared_ptr<Land> const&   land,
-    LandRemovalPolicy              policy,
-    LandRegistry&                  registry,
-    service::LandHierarchyService& hierarchy,
-    service::LandPriceService&     price
+    Player&                      player,
+    std::shared_ptr<Land> const& land,
+    LandRemovalPolicy            policy,
+    LandRegistry&                registry,
+    service::LandPriceService&   price
 ) {
     auto locale = player.getLocaleCode();
     if (auto res = validateOperable(player, land, registry); !res) {
@@ -198,7 +196,7 @@ ll::Expected<LandRefundSettlement> LandPolicy::validateDelete(
 
     if ((policy == LandRemovalPolicy::Recursive || policy == LandRemovalPolicy::TransferChildren)
         && !registry.isOperator(player.getUuid())) {
-        for (auto const& descendant : hierarchy.getDescendants(land)) {
+        for (auto const& descendant : LandHierarchy::iterateDescendants(registry, land)) {
             if (descendant->isOwnerless()) {
                 return ll::makeStringError("下属包含无主领地，请联系领地管理员操作"_trl(locale));
             }
@@ -586,10 +584,10 @@ ll::Expected<> LandPolicy::validateBoughtLand(std::shared_ptr<Land> const& land,
 }
 
 ll::Expected<> LandPolicy::validateSubLandRelation(
-    std::shared_ptr<Land> const&   parent,
-    std::shared_ptr<Land> const&   sub,
-    service::LandHierarchyService& hierarchy,
-    std::string_view               locale
+    std::shared_ptr<Land> const& parent,
+    std::shared_ptr<Land> const& sub,
+    LandRegistry&                registry,
+    std::string_view             locale
 ) {
     if (!parent || !sub) {
         return ll::makeStringError("操作失败，领地不存在"_trl(locale));
@@ -610,7 +608,7 @@ ll::Expected<> LandPolicy::validateSubLandRelation(
         !res) {
         return res;
     }
-    return LandCreateValidator::ensureSubLandPositionIsLegal(hierarchy, parent, sub->getAABB(), locale);
+    return LandCreateValidator::ensureSubLandPositionIsLegal(registry, parent, sub->getAABB(), locale);
 }
 
 } // namespace land

@@ -8,7 +8,6 @@ namespace land {
 class PLand;
 namespace service {
 
-class LandHierarchyService;
 class LandManagementService;
 class LandPriceService;
 class SelectionService;
@@ -25,8 +24,6 @@ public:
     LD_DISABLE_COPY_AND_MOVE(ServiceLocator);
 
     LDNDAPI LandManagementService& getLandManagementService() const;
-
-    LDNDAPI LandHierarchyService& getLandHierarchyService() const;
 
     LDNDAPI LandPriceService& getLandPriceService() const;
 

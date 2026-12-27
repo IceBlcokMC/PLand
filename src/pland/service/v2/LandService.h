@@ -28,7 +28,6 @@ struct LandPermTable;
 
 namespace land::service {
 
-class LandHierarchyService;
 class LandPriceService;
 
 /**
@@ -41,7 +40,7 @@ class LandService final : public IService {
     std::unique_ptr<Impl> impl;
 
 public:
-    LandService(PLand& mod, LandHierarchyService& hierarchy, LandPriceService& price);
+    LandService(PLand& mod, LandPriceService& price);
     ~LandService() override;
 
     LD_DISABLE_COPY_AND_MOVE(LandService);

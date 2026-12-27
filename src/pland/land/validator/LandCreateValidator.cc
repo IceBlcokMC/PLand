@@ -3,8 +3,8 @@
 #include "pland/aabb/LandAABB.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandHierarchy.h"
 #include "pland/land/repo/LandRegistry.h"
-#include "pland/service/LandHierarchyService.h"
 
 #include "ll/api/Expected.h"
 #include "ll/api/service/Bedrock.h"
@@ -68,11 +68,10 @@ ll::Expected<> LandCreateValidator::validateChangeLandRange(
 }
 
 ll::Expected<> LandCreateValidator::validateCreateSubLand(
-    Player&                        player,
-    std::shared_ptr<Land>          land,
-    LandAABB const&                subRange,
-    LandRegistry&                  registry,
-    service::LandHierarchyService& service
+    Player&               player,
+    std::shared_ptr<Land> land,
+    LandAABB const&       subRange,
+    LandRegistry&         registry
 ) {
     auto locale = player.getLocaleCode();
     if (auto res = ensurePlayerLandCountNotExceeded(registry, player.getUuid(), locale); !res) {
@@ -81,7 +80,7 @@ ll::Expected<> LandCreateValidator::validateCreateSubLand(
     if (auto res = ensureLandRangeIsLegal(subRange, land->getDimensionId(), true, locale); !res) {
         return res;
     }
-    if (auto res = ensureSubLandPositionIsLegal(service, land, subRange, locale); !res) {
+    if (auto res = ensureSubLandPositionIsLegal(registry, land, subRange, locale); !res) {
         return res;
     }
     return {};
@@ -235,10 +234,10 @@ ll::Expected<> LandCreateValidator::ensureNoLandRangeConflict(
 }
 
 ll::Expected<> LandCreateValidator::ensureSubLandPositionIsLegal(
-    service::LandHierarchyService& hierarchyService,
-    std::shared_ptr<Land> const&   land,
-    LandAABB const&                subRange,
-    std::string_view               locale
+    LandRegistry&                registry,
+    std::shared_ptr<Land> const& land,
+    LandAABB const&              subRange,
+    std::string_view             locale
 ) {
     if (!LandAABB::isContain(land->getAABB(), subRange)) {
         return ll::makeStringError(
@@ -255,8 +254,8 @@ ll::Expected<> LandCreateValidator::ensureSubLandPositionIsLegal(
     auto const minSpacing = conf.minSpacing;
     bool const includeY   = conf.minSpacingIncludeY;
 
-    auto family  = hierarchyService.getFamilyTree(land);
-    auto parents = hierarchyService.getSelfAndAncestors(land);
+    auto family  = LandHierarchy::getFamilyTree(registry, land);
+    auto parents = LandHierarchy::getSelfAndAncestors(registry, land);
 
     // 子领地不能与家族内其他领地冲突
     for (auto& member : family) {

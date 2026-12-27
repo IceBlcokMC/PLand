@@ -2,8 +2,7 @@
 #include "pland/internal/interceptor/InterceptorConfig.h"
 #include "pland/internal/interceptor/helper/EventTrace.h"
 #include "pland/internal/interceptor/helper/InterceptorHelper.h"
-#include "pland/service/LandHierarchyService.h"
-#include "pland/service/ServiceLocator.h"
+#include "pland/land/LandHierarchy.h"
 
 #include "ll/api/event/EventBus.h"
 
@@ -53,10 +52,9 @@ void EventInterceptor::setupIlaWorldListeners() {
             auto touchedLands = registry->getLandAt(centerPos, (int)(radius + 1.0), dimid);
             if (centerLand) {
                 // 如果中心领地允许爆炸，检查是否影响到其他禁止爆炸的、不相关的领地。
-                auto& service    = PLand::getInstance().getServiceLocator().getLandHierarchyService();
-                auto  centerRoot = service.getRoot(centerLand);
+                auto centerRoot = LandHierarchy::getRootLand(*registry, centerLand);
                 for (auto const& touchedLand : touchedLands) {
-                    if (service.getRoot(touchedLand) != centerRoot) {
+                    if (LandHierarchy::getRootLand(*registry, touchedLand) != centerRoot) {
                         if (!hasEnvironmentPermission<&EnvironmentPerms::allowExplode>(touchedLand)) {
                             TRACE_LOG("touched land does not allow explode");
                             ev.cancel();

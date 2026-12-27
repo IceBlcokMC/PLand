@@ -4,7 +4,6 @@
 #include "LandService.h"
 #include "pland/PLand.h"
 #include "pland/land/repo/LandRegistry.h"
-#include "pland/service/LandHierarchyService.h"
 #include "pland/service/LandPriceService.h"
 
 #include <string>
@@ -14,7 +13,6 @@ namespace land::service {
 
 struct ServiceBootstrap::Impl {
     PLand&                 mMod;
-    LandHierarchyService   mHierarchy;
     LandPriceService       mPrice;
     LandService            mLandService;
     std::vector<IService*> mServices;
@@ -22,9 +20,8 @@ struct ServiceBootstrap::Impl {
 
     explicit Impl(PLand& mod)
     : mMod(mod),
-      mHierarchy(mod.getLandRegistry()),
-      mPrice(mHierarchy),
-      mLandService(mod, mHierarchy, mPrice),
+      mPrice(mod.getLandRegistry()),
+      mLandService(mod, mPrice),
       mServices{&mLandService} {}
 };
 
