@@ -44,9 +44,7 @@ void LandManagerGUI::sendMainMenu(Player& player, std::shared_ptr<Land> land) {
     auto& instance = PLand::getInstance();
     auto& locator  = instance.getServiceLocator();
 
-    if (auto expected =
-            LandPolicy::validateManage(instance.getLandRegistry(), player.getUuid(), land, player.getLocaleCode());
-        !expected) {
+    if (auto expected = LandPolicy::validateManage(instance.getLandRegistry(), player.getUuid(), land); !expected) {
         feedback_utils::sendError(player, expected.error());
         return;
     }

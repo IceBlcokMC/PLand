@@ -190,7 +190,7 @@ ll::Expected<> LandService::reload() {
 }
 
 bool LandService::canManageLand(mce::UUID const& uuid, std::shared_ptr<Land> const& land) const {
-    return LandPolicy::validateManage(impl->mRegistry, uuid, land, ll::i18n::getDefaultLocaleCode()).has_value();
+    return LandPolicy::validateManage(impl->mRegistry, uuid, land).has_value();
 }
 
 bool LandService::canCreateLand(Player& player, bool is3D) const {
@@ -214,7 +214,7 @@ LandService::getRefundSettlement(std::shared_ptr<Land> const& land, bool recursi
     if (!land) {
         return ll::makeStringError("操作失败，领地不存在"_tr());
     }
-    return LandPolicy::validateRefund(land, recursive, impl->mPrice, ll::i18n::getDefaultLocaleCode());
+    return LandPolicy::validateRefund(land, recursive, impl->mPrice);
 }
 
 ll::Expected<LandResizeSettlement>

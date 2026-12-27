@@ -106,11 +106,11 @@ LandManagementService::~LandManagementService() {
 }
 
 bool LandManagementService::canManageLand(mce::UUID const& actor, std::shared_ptr<Land> const& land) const {
-    return LandPolicy::validateManage(impl->mRegistry, actor, land, ll::i18n::getDefaultLocaleCode()).has_value();
+    return LandPolicy::validateManage(impl->mRegistry, actor, land).has_value();
 }
 
 ll::Expected<> LandManagementService::ensureCanManageLand(Player& actor, std::shared_ptr<Land> const& land) const {
-    return LandPolicy::validateManage(impl->mRegistry, actor.getUuid(), land, actor.getLocaleCode());
+    return LandPolicy::validateManage(impl->mRegistry, actor.getUuid(), land);
 }
 
 ll::Expected<> LandManagementService::ensureIsOperator(Player& actor) const {
@@ -438,9 +438,7 @@ LandManagementService::_payMoneyAndCreateSubLand(Player& player, SubLandCreateSe
     if (!parent) {
         return ll::makeStringError("操作失败，领地不存在"_trl(player.getLocaleCode()));
     }
-    if (auto manageCheck =
-            LandPolicy::validateManage(impl->mRegistry, player.getUuid(), parent, player.getLocaleCode());
-        !manageCheck) {
+    if (auto manageCheck = LandPolicy::validateManage(impl->mRegistry, player.getUuid(), parent); !manageCheck) {
         return ll::forwardError(manageCheck.error());
     }
     auto& economy = EconomySystem::getInstance();

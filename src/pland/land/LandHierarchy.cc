@@ -5,8 +5,6 @@
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/land/repo/TransactionContext.h"
 
-#include "ll/api/i18n/I18n.h"
-
 #include <stack>
 
 namespace land {
@@ -16,8 +14,7 @@ ll::Expected<> LandHierarchy::attachSubLand(
     std::shared_ptr<Land> const& parent,
     std::shared_ptr<Land> const& sub
 ) {
-    if (auto expected = LandPolicy::validateSubLandRelation(parent, sub, registry, ll::i18n::getDefaultLocaleCode());
-        !expected) {
+    if (auto expected = LandPolicy::validateSubLandRelation(parent, sub, registry); !expected) {
         return expected;
     }
     auto result = registry.executeTransaction({parent, sub}, [&](TransactionContext& ctx) -> bool {
@@ -39,7 +36,7 @@ ll::Expected<> LandHierarchy::attachSubLand(
 }
 
 ll::Expected<> LandHierarchy::deleteSubLand(LandRegistry& registry, std::shared_ptr<Land> const& sub) {
-    if (auto expected = LandPolicy::validateBoughtLand(sub, ll::i18n::getDefaultLocaleCode()); !expected) {
+    if (auto expected = LandPolicy::validateBoughtLand(sub); !expected) {
         return expected;
     }
     if (!sub->isSubLand()) {
@@ -61,7 +58,7 @@ ll::Expected<> LandHierarchy::deleteSubLand(LandRegistry& registry, std::shared_
 }
 
 ll::Expected<> LandHierarchy::deleteLandRecursive(LandRegistry& registry, std::shared_ptr<Land> const& land) {
-    if (auto expected = LandPolicy::validateBoughtLand(land, ll::i18n::getDefaultLocaleCode()); !expected) {
+    if (auto expected = LandPolicy::validateBoughtLand(land); !expected) {
         return expected;
     }
     if (!land->isParentLand() && !land->isMixLand()) {
@@ -95,7 +92,7 @@ ll::Expected<> LandHierarchy::deleteLandRecursive(LandRegistry& registry, std::s
 
 ll::Expected<>
 LandHierarchy::deleteParentLandAndPromoteChildren(LandRegistry& registry, std::shared_ptr<Land> const& parent) {
-    if (auto expected = LandPolicy::validateBoughtLand(parent, ll::i18n::getDefaultLocaleCode()); !expected) {
+    if (auto expected = LandPolicy::validateBoughtLand(parent); !expected) {
         return expected;
     }
     if (!parent->isParentLand()) {
@@ -129,7 +126,7 @@ LandHierarchy::deleteParentLandAndPromoteChildren(LandRegistry& registry, std::s
 
 ll::Expected<>
 LandHierarchy::deleteMixLandAndTransferChildren(LandRegistry& registry, std::shared_ptr<Land> const& mixLand) {
-    if (auto expected = LandPolicy::validateBoughtLand(mixLand, ll::i18n::getDefaultLocaleCode()); !expected) {
+    if (auto expected = LandPolicy::validateBoughtLand(mixLand); !expected) {
         return expected;
     }
     if (!mixLand->isMixLand()) {

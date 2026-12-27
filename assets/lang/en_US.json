@@ -453,5 +453,7 @@
   "无主领地仅允许管理员创建子领地": "Only administrators can create sub land under ownerless land",
   "待迁移领地不能转换": "Pending-migration land cannot be converted",
   "只有玩家持有的领地可以转为租赁领地": "Only player-owned land can be converted to leased land",
-  "系统领地不能转为租赁领地": "System-owned land cannot be converted to leased land"
+  "系统领地不能转为租赁领地": "System-owned land cannot be converted to leased land",
+  "未知错误: {}": "Unknown error: {}",
+  "无错误": "No error"
 }

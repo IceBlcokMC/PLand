@@ -45,8 +45,10 @@ void sendErrorText(CommandOutput& output, std::string_view fmt, Args&&... args) 
     output.error("§b[PLand] §c" + fmt_str(fmt, std::forward<Args>(args)...));
 }
 
-inline void sendError(Player& p, ll::Error const& err) { sendErrorText(p, err.message()); }
-inline void sendError(CommandOutput& output, ll::Error const& error) { sendErrorText(output, error.message()); }
+inline void sendError(Player& p, ll::Error const& err) { sendErrorText(p, err.message(p.getLocaleCode())); }
+inline void sendError(CommandOutput& output, ll::Error const& error, std::string_view locale = {}) {
+    sendErrorText(output, error.message(locale));
+}
 
 
 // 文本提示 (物品栏上方)

@@ -259,8 +259,7 @@ LeasingService::~LeasingService() {
 }
 
 ll::Expected<> LeasingService::ensureLandLeased(std::shared_ptr<Land> const& land) const {
-    auto locale = ll::i18n::getDefaultLocaleCode();
-    if (auto expected = LandPolicy::validateLeasedLand(land, locale); !expected) {
+    if (auto expected = LandPolicy::validateLeasedLand(land); !expected) {
         if (land && land->isLeased() && !land->isOrdinaryLand()) {
             PLand::getInstance().getSelf().getLogger().error(
                 "Data inconsistency detected: leased land {} has parent/child land, "
@@ -284,7 +283,7 @@ void LeasingService::refreshSchedule(std::shared_ptr<Land> const& land) {
 ll::Expected<>
 LeasingService::setStartAt(std::shared_ptr<Land> const& land, std::chrono::system_clock::time_point date) {
     auto ts = time_utils::toSeconds(date);
-    if (auto expected = LandPolicy::validateLeaseStartAt(land, ts, ll::i18n::getDefaultLocaleCode()); !expected) {
+    if (auto expected = LandPolicy::validateLeaseStartAt(land, ts); !expected) {
         return expected;
     }
     land->setLeaseStartAt(ts);
@@ -293,7 +292,7 @@ LeasingService::setStartAt(std::shared_ptr<Land> const& land, std::chrono::syste
 
 ll::Expected<> LeasingService::setEndAt(std::shared_ptr<Land> const& land, std::chrono::system_clock::time_point date) {
     auto ts = time_utils::toSeconds(date);
-    if (auto expected = LandPolicy::validateLeaseEndAt(land, ts, ll::i18n::getDefaultLocaleCode()); !expected) {
+    if (auto expected = LandPolicy::validateLeaseEndAt(land, ts); !expected) {
         return expected;
     }
 
@@ -330,7 +329,7 @@ ll::Expected<> LeasingService::setEndAt(std::shared_ptr<Land> const& land, std::
 }
 
 ll::Expected<> LeasingService::forceFreeze(std::shared_ptr<Land> const& land) {
-    if (auto expected = LandPolicy::validateFreezeLease(land, ll::i18n::getDefaultLocaleCode()); !expected) {
+    if (auto expected = LandPolicy::validateFreezeLease(land); !expected) {
         return expected;
     }
 
@@ -348,7 +347,7 @@ ll::Expected<> LeasingService::forceFreeze(std::shared_ptr<Land> const& land) {
 }
 
 ll::Expected<> LeasingService::forceRecycle(std::shared_ptr<Land> const& land) {
-    if (auto expected = LandPolicy::validateRecycleLease(land, ll::i18n::getDefaultLocaleCode()); !expected) {
+    if (auto expected = LandPolicy::validateRecycleLease(land); !expected) {
         return expected;
     }
     return recycleLand(land, LandRecycleReason::ForceRecycle);
@@ -363,8 +362,7 @@ ll::Expected<> LeasingService::addTime(std::shared_ptr<Land> const& land, int se
 }
 
 ll::Expected<int> LeasingService::cleanExpiredLands(int daysOverdue) {
-    if (auto expected = LandPolicy::validateCleanExpiredDays(daysOverdue, ll::i18n::getDefaultLocaleCode());
-        !expected) {
+    if (auto expected = LandPolicy::validateCleanExpiredDays(daysOverdue); !expected) {
         return ll::forwardError(expected.error());
     }
 
