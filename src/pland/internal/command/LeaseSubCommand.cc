@@ -4,6 +4,7 @@
 #include "pland/internal/command/CommandHelper.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/policy/LandPolicy.h"
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/service/LeasingService.h"
 #include "pland/service/ServiceLocator.h"
@@ -51,8 +52,9 @@ std::shared_ptr<Land> resolve_lease_land(
             // 非控制台执行此命令，校验权限
             if (ori.getOriginType() == CommandOriginType::Player) {
                 auto& player = *static_cast<Player*>(ori.getEntity());
-                if (!land->isOwner(player.getUuid()) && !registry.isOperator(player.getUuid())) {
-                    feedback_utils::sendErrorText(out, "您没有权限操作此领地"_tr());
+                if (auto res = LandPolicy::validateManage(registry, player.getUuid(), land, player.getLocaleCode());
+                    !res) {
+                    feedback_utils::sendError(out, res.error());
                     return nullptr;
                 }
             }

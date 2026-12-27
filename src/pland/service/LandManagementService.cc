@@ -3,6 +3,7 @@
 #include "LandPriceService.h"
 
 #include "ll/api/coro/CoroTask.h"
+#include "pland/economy/EconomySystem.h"
 #include "pland/events/domain/LandResizedEvent.h"
 #include "pland/events/domain/MemberChangedEvent.h"
 #include "pland/events/domain/OwnerChangedEvent.h"
@@ -17,15 +18,15 @@
 #include "pland/events/player/PlayerTransferLandEvent.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandRefundSettlement.h"
 #include "pland/land/LandResizeSettlement.h"
+#include "pland/land/policy/LandPolicy.h"
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/land/validator/LandCreateValidator.h"
-#include "pland/land/validator/StringValidator.h"
 #include "pland/selector/land/LandResizeSelector.h"
 #include "pland/selector/land/OrdinaryLandCreateSelector.h"
 #include "pland/selector/land/SubLandCreateSelector.h"
 #include "pland/service/SelectionService.h"
-#include "pland/economy/EconomySystem.h"
 
 #include "ll/api/Expected.h"
 #include "ll/api/event/ListenerBase.h"
@@ -50,57 +51,20 @@ struct LandManagementService::Impl {
 
     [[deprecated]] ll::event::ListenerPtr mLegacyOwnerMigrationListener;
 
-    // 通用退款处理函数
-    ll::Expected<> ensureEligibleForRefund(std::shared_ptr<Land> const& land, std::string const& localeCode) {
-        if (land->isLeased()) {
-            return ll::makeStringError("租赁领地不支持退款"_trl(localeCode));
-        }
-        switch (land->getOwnershipKind()) {
-        case LandOwnershipKind::Player:
+    ll::Expected<> processLandRefund(
+        std::shared_ptr<Land> const& land,
+        LandRefundSettlement const&  settlement,
+        std::string const&           localeCode
+    ) {
+        if (settlement.amount <= 0) {
             return {};
-        case LandOwnershipKind::PendingMigration:
-            // 主人数据仍为 XUID, 无法确定退款对象
-            return ll::makeStringError("领地主人数据待迁移，无法退款，请等主人上线后再操作"_trl(localeCode));
-        case LandOwnershipKind::System:
-            return ll::makeStringError("系统领地没有有效的主人接受退款，无法执行退款"_trl(localeCode));
-        case LandOwnershipKind::Ownerless:
-            return ll::makeStringError("无主领地没有有效的主人接受退款，无法执行退款"_trl(localeCode));
         }
-        return {};
-    }
-
-    ll::Expected<> processLandRefund(Player& player, std::shared_ptr<Land> const& land, bool singleLand = true) {
-        if (auto expected = ensureEligibleForRefund(land, player.getLocaleCode()); !expected) {
-            return expected;
-        }
-        if (singleLand && land->getLastOriginalPurchasePrice() <= 0) {
-            return {}; // 快速路径: 单个领地退款 + 没有登记的购买价格
-        }
-
-        auto amount = singleLand ? mPriceService.getRefundAmount(land) : mPriceService.getRefundAmountRecursively(land);
-
         auto& economy = EconomySystem::getInstance();
-        if (!economy->add(player.getUuid(), amount)) {
-            ll::event::EventBus::getInstance().publish(event::LandRefundFailedEvent{land, player.getUuid(), amount});
-            return ll::makeStringError("经济系统异常, 处理退款失败"_trl(player.getLocaleCode()));
-        }
-        return {};
-    }
-
-    // 递归删除会删掉无主子领地, 过户会把它转交给别人, 均需管理员处理
-    ll::Expected<>
-    ensureOwnerlessDescendantsAllowed(Player& player, std::shared_ptr<Land> const& land, DeletePolicy policy) const {
-        if (policy != DeletePolicy::Recursive && policy != DeletePolicy::TransferChildren) {
-            return {};
-        }
-        if (mRegistry.isOperator(player.getUuid())) {
-            return {};
-        }
-
-        for (auto const& descendant : mHierarchyService.getDescendants(land)) {
-            if (descendant->isOwnerless()) {
-                return ll::makeStringError("下属包含无主领地，请联系领地管理员操作"_trl(player.getLocaleCode()));
-            }
+        if (!economy->add(settlement.recipient, settlement.amount)) {
+            ll::event::EventBus::getInstance().publish(
+                event::LandRefundFailedEvent{land, settlement.recipient, settlement.amount}
+            );
+            return ll::makeStringError("经济系统异常, 处理退款失败"_trl(localeCode));
         }
         return {};
     }
@@ -144,20 +108,11 @@ LandManagementService::~LandManagementService() {
 }
 
 bool LandManagementService::canManageLand(mce::UUID const& actor, std::shared_ptr<Land> const& land) const {
-    return land && (land->isOwner(actor) || impl->mRegistry.isOperator(actor));
+    return LandPolicy::validateManage(impl->mRegistry, actor, land, ll::i18n::getDefaultLocaleCode()).has_value();
 }
 
 ll::Expected<> LandManagementService::ensureCanManageLand(Player& actor, std::shared_ptr<Land> const& land) const {
-    if (!land) {
-        return ll::makeStringError("操作失败，领地不存在"_trl(actor.getLocaleCode()));
-    }
-    if (canManageLand(actor.getUuid(), land)) {
-        return {};
-    }
-    if (land->isOwnerless()) {
-        return ll::makeStringError("无主领地仅允许领地管理员管理"_trl(actor.getLocaleCode()));
-    }
-    return ll::makeStringError("操作失败，您不是领地主人"_trl(actor.getLocaleCode()));
+    return LandPolicy::validateManage(impl->mRegistry, actor.getUuid(), land, actor.getLocaleCode());
 }
 
 ll::Expected<> LandManagementService::ensureIsOperator(Player& actor) const {
@@ -168,22 +123,9 @@ ll::Expected<> LandManagementService::ensureIsOperator(Player& actor) const {
 }
 
 ll::Expected<> LandManagementService::setLandOwnerless(Player& player, std::shared_ptr<Land> const& land) {
-    if (auto expected = ensureCanManageLand(player, land); !expected) {
-        return expected;
-    }
-    auto const& ownerlessConf = ConfigProvider::getOwnerlessConfig();
-    if (!ownerlessConf.enabled) {
-        return ll::makeStringError("无主领地功能未启用"_trl(player.getLocaleCode()));
-    }
-    if (!ownerlessConf.allowSetOwnerlessByOwner && !impl->mRegistry.isOperator(player.getUuid())) {
-        return ll::makeStringError("仅领地管理员可以执行此操作"_trl(player.getLocaleCode()));
-    }
-    if (land->isOwnerless()) {
-        return ll::makeStringError("该领地已经是无主领地"_trl(player.getLocaleCode()));
-    }
-    if (land->isLeased()) {
-        // 租赁领地的主人必须明确，直接转为无主会让租赁调度与通知失去归属
-        return ll::makeStringError("租赁领地需先买断后才能转为无主领地"_trl(player.getLocaleCode()));
+    auto settlement = LandPolicy::validateSetOwnerless(player, land, impl->mRegistry, impl->mPriceService);
+    if (!settlement) {
+        return ll::forwardError(settlement.error());
     }
 
     auto event = event::PlayerTransferLandBeforeEvent{player, land, mce::UUID::EMPTY()};
@@ -192,15 +134,11 @@ ll::Expected<> LandManagementService::setLandOwnerless(Player& player, std::shar
         return ll::makeStringError("操作失败，请求被取消"_trl(player.getLocaleCode()));
     }
 
-    // 仅处理玩家退款，其它领地无可退款对象，会造成逻辑死锁
-    if (land->isPlayerOwned()) {
-        // 收归无主前结清购买费用, 失败则不改变归属
-        if (auto expected = impl->processLandRefund(player, land, true); !expected) {
-            return expected;
-        }
+    if (auto expected = impl->processLandRefund(land, *settlement, player.getLocaleCode()); !expected) {
+        return expected;
     }
 
-    if (!ownerlessConf.keepMembersWhenSetOwnerless) {
+    if (!ConfigProvider::getOwnerlessConfig().keepMembersWhenSetOwnerless) {
         land->clearMembers();
     }
     land->setOwner(mce::UUID::EMPTY());
@@ -211,11 +149,8 @@ ll::Expected<> LandManagementService::setLandOwnerless(Player& player, std::shar
 }
 
 ll::Expected<> LandManagementService::requestCreateOrdinaryLand(Player& player, bool is3D) const {
-    if (!Config::ensureDimensionAllowed(player.getDimensionId())) {
-        return ll::makeStringError("你所在的维度无法购买领地"_trl(player.getLocaleCode()));
-    }
-    if (!Config::ensureOrdinaryLandEnabled(is3D)) {
-        return ll::makeStringError("当前领地类型未启用，请联系管理员"_trl(player.getLocaleCode()));
+    if (auto expected = LandPolicy::validateCreateOrdinary(player, is3D, impl->mRegistry); !expected) {
+        return expected;
     }
 
     ll::event::EventBus::getInstance().publish(event::PlayerRequestCreateLandEvent{player, LandType::Ordinary});
@@ -232,20 +167,8 @@ ll::Expected<> LandManagementService::requestCreateSubLand(Player& player) {
     return requestCreateSubLand(player, land);
 }
 ll::Expected<> LandManagementService::requestCreateSubLand(Player& player, std::shared_ptr<Land> const& land) const {
-    if (auto expected = ensureCanManageLand(player, land); !expected) {
+    if (auto expected = LandPolicy::validateCreateSub(player, land, impl->mRegistry); !expected) {
         return expected;
-    }
-    if (!Config::ensureSubLandFeatureEnabled()) {
-        return ll::makeStringError("子领地功能未启用"_trl(player.getLocaleCode()));
-    }
-    if (!Config::ensureDimensionAllowed(player.getDimensionId())) {
-        return ll::makeStringError("你所在的维度无法购买领地"_trl(player.getLocaleCode()));
-    }
-    if (land->isLeased()) {
-        return ll::makeStringError("租赁领地暂不支持创建子领地"_trl(player.getLocaleCode()));
-    }
-    if (!land->canCreateSubLand()) {
-        return ll::makeStringError("操作失败，当前领地无法继续创建子领地"_trl(player.getLocaleCode()));
     }
 
     ll::event::EventBus::getInstance().publish(event::PlayerRequestCreateLandEvent{player, LandType::Sub});
@@ -298,15 +221,12 @@ ll::Expected<> LandManagementService::handleChangeRange(
     if (!land) {
         return ll::makeStringError("获取领地失败"_trl(player.getLocaleCode()));
     }
-    if (auto expected = ensureCanManageLand(player, land); !expected) {
-        return expected;
-    }
-    if (!land->isOrdinaryLand()) {
-        return ll::makeStringError("操作失败，当前领地无法调整大小"_trl(player.getLocaleCode()));
-    }
 
     auto range = selector->newLandAABB();
     assert(range.has_value());
+    if (auto expected = LandPolicy::validateResize(player, land, *range, impl->mRegistry); !expected) {
+        return expected;
+    }
 
     auto event = event::PlayerApplyLandRangeChangeBeforeEvent{player, land, *range, settlement};
     ll::event::EventBus::getInstance().publish(event);
@@ -314,10 +234,7 @@ ll::Expected<> LandManagementService::handleChangeRange(
         return ll::makeStringError("操作失败，请求被取消"_trl(player.getLocaleCode()));
     }
 
-    auto expected = _ensureChangeRangelegal(land, *range, player.getLocaleCode());
-    if (!expected) return expected;
-
-    expected = _processResizeSettlement(player, settlement);
+    auto expected = _processResizeSettlement(player, settlement);
     if (!expected) return expected;
 
     expected = _applyRangeChange(player, land, *range);
@@ -338,11 +255,8 @@ ll::Expected<> LandManagementService::ensurePlayerLandCountLimit(mce::UUID const
 }
 ll::Expected<>
 LandManagementService::setLandTeleportPos(Player& player, std::shared_ptr<Land> const& land, Vec3 point) {
-    if (auto expected = ensureCanManageLand(player, land); !expected) {
+    if (auto expected = LandPolicy::validateSetTeleportPos(player, land, point, impl->mRegistry); !expected) {
         return expected;
-    }
-    if (!land->getAABB().hasPos(point)) {
-        return ll::makeStringError("设置传送点失败，传送点不在领地范围内"_trl(player.getLocaleCode()));
     }
     if (!land->setTeleportPos(LandPos::make(point))) {
         return ll::makeStringError("设置传送点失败"_trl(player.getLocaleCode()));
@@ -350,14 +264,10 @@ LandManagementService::setLandTeleportPos(Player& player, std::shared_ptr<Land> 
     return {};
 }
 ll::Expected<> LandManagementService::deleteLand(Player& player, std::shared_ptr<Land> ptr, DeletePolicy policy) {
-    if (auto res = ensureCanManageLand(player, ptr); !res) {
-        return res;
-    }
-    if (auto res = _ensureLandWithDeletePolicy(player, ptr, policy); !res) {
-        return res;
-    }
-    if (auto res = impl->ensureOwnerlessDescendantsAllowed(player, ptr, policy); !res) {
-        return res;
+    auto settlement =
+        LandPolicy::validateDelete(player, ptr, policy, impl->mRegistry, impl->mHierarchyService, impl->mPriceService);
+    if (!settlement) {
+        return ll::forwardError(settlement.error());
     }
 
     auto event = event::PlayerDeleteLandBeforeEvent{player, ptr};
@@ -369,30 +279,15 @@ ll::Expected<> LandManagementService::deleteLand(Player& player, std::shared_ptr
     auto expected = _processDeleteLand(player, ptr, policy);
     if (!expected) return expected;
 
-    // 仅非租赁领地执行退款逻辑
-    if (!ptr->isLeased()) {
-        if (auto refund = impl->processLandRefund(player, ptr, policy != DeletePolicy::Recursive); !refund) {
-            return refund;
-        }
+    if (auto refund = impl->processLandRefund(ptr, *settlement, player.getLocaleCode()); !refund) {
+        return refund;
     }
     return {};
 }
 ll::Expected<> LandManagementService::setLandName(Player& player, std::shared_ptr<Land> const& land, std::string name) {
-    if (auto expected = ensureCanManageLand(player, land); !expected) {
+    if (auto expected = LandPolicy::validateSetName(player, land, name, impl->mRegistry); !expected) {
         return expected;
     }
-
-    auto const& rule = ConfigProvider::getConstraintsConfig().nameRule;
-
-    auto result = StringValidator::validate(
-        name,
-        "领地名称"_trl(player.getLocaleCode()),
-        rule.minLen,
-        rule.maxLen,
-        rule.allowNewline,
-        player.getLocaleCode()
-    );
-    if (!result) return result;
 
     auto event = event::PlayerChangeLandNameBeforeEvent{player, land, name};
     ll::event::EventBus::getInstance().publish(event);
@@ -411,7 +306,7 @@ ll::Expected<> LandManagementService::setLandPermTable(
     std::shared_ptr<Land> const& land,
     LandPermTable const&         permTable
 ) {
-    if (auto expected = ensureCanManageLand(player, land); !expected) {
+    if (auto expected = LandPolicy::validateSetPermTable(player, land, impl->mRegistry); !expected) {
         return expected;
     }
 
@@ -425,19 +320,7 @@ ll::Expected<> LandManagementService::transferLand(Player& player, std::shared_p
 
 ll::Expected<>
 LandManagementService::transferLand(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
-    if (auto expected = ensureCanManageLand(player, land); !expected) {
-        return expected;
-    }
-    if (target == mce::UUID::EMPTY() || target == SYSTEM_ACCOUNT_UUID) {
-        return ll::makeStringError("请选择有效的玩家作为领地主"_trl(player.getLocaleCode()));
-    }
-    auto const actorUuid  = player.getUuid();
-    auto const isOperator = impl->mRegistry.isOperator(actorUuid);
-    if (!isOperator && actorUuid == target) {
-        return ll::makeStringError("不能将领地转让给自己, 左手倒右手哦!"_trl(player.getLocaleCode()));
-    }
-
-    if (auto expected = ensurePlayerLandCountLimit(target, player.getLocaleCode()); !expected) {
+    if (auto expected = LandPolicy::validateTransfer(player, land, target, impl->mRegistry); !expected) {
         return expected;
     }
 
@@ -454,14 +337,8 @@ LandManagementService::transferLand(Player& player, std::shared_ptr<Land> const&
 }
 
 ll::Expected<> LandManagementService::requestChangeRange(Player& player, std::shared_ptr<Land> const& land) {
-    if (auto expected = ensureCanManageLand(player, land); !expected) {
+    if (auto expected = LandPolicy::validateResize(player, land, impl->mRegistry); !expected) {
         return expected;
-    }
-    if (!land->isOrdinaryLand()) {
-        return ll::makeStringError("操作失败, 仅支持普通领地调整范围"_trl(player.getLocaleCode()));
-    }
-    if (land->isLeased()) {
-        return ll::makeStringError("租赁领地暂不支持调整范围"_trl(player.getLocaleCode()));
     }
 
     auto event = event::PlayerRequestChangeLandRangeBeforeEvent{player, land};
@@ -482,74 +359,47 @@ ll::Expected<> LandManagementService::requestChangeRange(Player& player, std::sh
 
 ll::Expected<>
 LandManagementService::addMember(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
-    return _playerChangeMember(player, land, target, true);
-}
-
-ll::Expected<>
-LandManagementService::removeMember(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
-    return _playerChangeMember(player, land, target, false);
-}
-
-ll::Expected<> LandManagementService::_playerChangeMember(
-    Player&                      player,
-    std::shared_ptr<Land> const& land,
-    mce::UUID const&             target,
-    bool                         isAdd
-) {
-    if (auto expected = ensureCanManageLand(player, land); !expected) {
+    if (auto expected = LandPolicy::validateAddMember(player, land, target, impl->mRegistry); !expected) {
         return expected;
     }
-    if (isAdd && !land->isPlayerOwned()) {
-        return ll::makeStringError("无主领地不能添加成员，请先设置领地主"_trl(player.getLocaleCode()));
-    }
-    if (isAdd) {
-        if (land->isOwner(target)) {
-            return ll::makeStringError("操作失败，领地主人不能被添加为成员"_trl(player.getLocaleCode()));
-        }
-        if (land->isMember(target)) {
-            return ll::makeStringError("操作失败，该玩家已经是领地成员"_trl(player.getLocaleCode()));
-        }
-    } else {
-        if (!land->isMember(target)) {
-            return ll::makeStringError("操作失败，该玩家不是领地成员"_trl(player.getLocaleCode()));
-        }
-    }
 
-    auto event = event::PlayerChangeLandMemberBeforeEvent{player, land, target, isAdd};
+    auto event = event::PlayerChangeLandMemberBeforeEvent{player, land, target, true};
     ll::event::EventBus::getInstance().publish(event);
     if (event.isCancelled()) {
         return ll::makeStringError("操作失败，请求被取消"_trl(player.getLocaleCode()));
     }
 
-    auto result = isAdd ? land->addLandMember(target) : land->removeLandMember(target);
-
-    if (result) {
-        ll::event::EventBus::getInstance().publish(
-            event::PlayerChangeLandMemberAfterEvent{player, land, target, isAdd}
-        );
+    if (!land->addLandMember(target)) {
+        return ll::makeStringError("操作失败，添加领地成员失败"_trl(player.getLocaleCode()));
     }
+    ll::event::EventBus::getInstance().publish(event::PlayerChangeLandMemberAfterEvent{player, land, target, true});
     return {};
 }
 
-
-ll::Expected<> LandManagementService::_ensureChangeRangelegal(
-    std::shared_ptr<Land> const&    land,
-    LandAABB const&                 newRange,
-    std::optional<std::string_view> localeCode
-) {
-    auto locale = localeCode.value_or(ll::i18n::getDefaultLocaleCode());
-    if (auto res = LandCreateValidator::validateChangeLandRange(impl->mRegistry, land, newRange, locale); !res) {
-        return res;
+ll::Expected<>
+LandManagementService::removeMember(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
+    if (auto expected = LandPolicy::validateRemoveMember(player, land, target, impl->mRegistry); !expected) {
+        return expected;
     }
+
+    auto event = event::PlayerChangeLandMemberBeforeEvent{player, land, target, false};
+    ll::event::EventBus::getInstance().publish(event);
+    if (event.isCancelled()) {
+        return ll::makeStringError("操作失败，请求被取消"_trl(player.getLocaleCode()));
+    }
+
+    if (!land->removeLandMember(target)) {
+        return ll::makeStringError("操作失败，移除领地成员失败"_trl(player.getLocaleCode()));
+    }
+    ll::event::EventBus::getInstance().publish(event::PlayerChangeLandMemberAfterEvent{player, land, target, false});
     return {};
 }
 
 ll::Expected<>
 LandManagementService::_applyRangeChange(Player& player, std::shared_ptr<Land> const& land, LandAABB const& newRange) {
-    if (auto res = _ensureChangeRangelegal(land, newRange, player.getLocaleCode()); !res) {
-        return res;
+    if (!land->_setAABB(newRange)) {
+        return ll::makeStringError("操作失败，当前领地无法调整大小"_trl(player.getLocaleCode()));
     }
-    land->_setAABB(newRange);
     impl->mRegistry.refreshLandRange(land);
     ll::event::EventBus::getInstance().publish(event::LandResizedEvent{land, newRange});
     return {};
@@ -578,7 +428,7 @@ ll::Expected<std::shared_ptr<Land>> LandManagementService::_payMoneyAndCreateOrd
 
 ll::Expected<> LandManagementService::_addOrdinaryLand(Player& player, std::shared_ptr<Land> ptr) {
     assert(ptr != nullptr);
-    if (auto res = LandCreateValidator::validateCreateOrdinaryLand(impl->mRegistry, player, ptr); !res) {
+    if (auto res = LandPolicy::validateCreateOrdinary(player, ptr, impl->mRegistry); !res) {
         return res;
     }
     return impl->mRegistry.addOrdinaryLand(ptr);
@@ -591,8 +441,10 @@ LandManagementService::_payMoneyAndCreateSubLand(Player& player, SubLandCreateSe
     if (!parent) {
         return ll::makeStringError("操作失败，领地不存在"_trl(player.getLocaleCode()));
     }
-    if (auto manageCheck = ensureCanManageLand(player, parent); !manageCheck) {
-        return ll::makeStringError(manageCheck.error().message());
+    if (auto manageCheck =
+            LandPolicy::validateManage(impl->mRegistry, player.getUuid(), parent, player.getLocaleCode());
+        !manageCheck) {
+        return ll::forwardError(manageCheck.error());
     }
     auto& economy = EconomySystem::getInstance();
     if (!economy->reduce(player.getUuid(), money)) {
@@ -615,13 +467,8 @@ ll::Expected<> LandManagementService::_ensureAndAttachSubLand(
     std::shared_ptr<Land> parent,
     std::shared_ptr<Land> sub
 ) {
-    auto expected = LandCreateValidator::validateCreateSubLand(
-        player,
-        parent,
-        sub->getAABB(),
-        impl->mRegistry,
-        impl->mHierarchyService
-    );
+    auto expected =
+        LandPolicy::validateCreateSub(player, parent, sub->getAABB(), impl->mRegistry, impl->mHierarchyService);
     if (expected) {
         // 验证通过，进行附加操作
         expected = impl->mHierarchyService.attachSubLand(parent, sub);
@@ -650,36 +497,6 @@ ll::Expected<> LandManagementService::_processResizeSettlement(Player& player, L
     }
     return {};
 }
-ll::Expected<> LandManagementService::_ensureLandWithDeletePolicy(
-    Player&                      player,
-    std::shared_ptr<Land> const& land,
-    DeletePolicy                 policy
-) {
-    switch (policy) {
-    case DeletePolicy::CurrentOnly:
-        if (land->isOrdinaryLand() || land->isSubLand()) {
-            return {};
-        }
-        break;
-    case DeletePolicy::Recursive:
-        if (land->isParentLand() || land->isMixLand()) {
-            return {};
-        }
-        break;
-    case DeletePolicy::PromoteChildren:
-        if (land->isParentLand()) {
-            return {};
-        }
-        break;
-    case DeletePolicy::TransferChildren:
-        if (land->isMixLand()) {
-            return {};
-        }
-        break;
-    }
-    return ll::makeStringError("该领地无法删除, 指定的删除策略不合法"_trl(player.getLocaleCode()));
-}
-
 ll::Expected<>
 LandManagementService::_processDeleteLand(Player& player, std::shared_ptr<Land> const& land, DeletePolicy policy) {
     std::unordered_set<std::shared_ptr<Land>> influence;

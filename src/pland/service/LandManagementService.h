@@ -1,6 +1,7 @@
 #pragma once
 #include "pland/Global.h"
 #include "pland/aabb/LandAABB.h"
+#include "pland/enums/LandRemovalPolicy.h"
 
 #include <mc/deps/core/math/Vec3.h>
 
@@ -32,12 +33,7 @@ class SelectionService;
 namespace land {
 namespace service {
 
-enum class DeletePolicy : uint8_t {
-    CurrentOnly,      // 只删当前（普通 or 子）
-    Recursive,        // 递归删除子领地
-    PromoteChildren,  // 删除当前，子领地提升
-    TransferChildren, // 删除当前，子领地转移
-};
+using DeletePolicy [[deprecated("Use LandRemovalPolicy instead")]] = LandRemovalPolicy;
 
 // NOTE: 领地管理权限（领地主或领地管理员）由本服务校验
 /// 废弃：状态检查迁至 LandPolicy，新业务使用 service/v2 的 LandService
@@ -148,15 +144,6 @@ public:
 
 
 private:
-    ll::Expected<>
-    _playerChangeMember(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target, bool isAdd);
-
-    ll::Expected<> _ensureChangeRangelegal(
-        std::shared_ptr<Land> const&    land,
-        LandAABB const&                 newRange,
-        std::optional<std::string_view> localeCode = std::nullopt
-    );
-
     ll::Expected<> _applyRangeChange(Player& player, std::shared_ptr<Land> const& land, LandAABB const& newRange);
 
     ll::Expected<std::shared_ptr<Land>>
@@ -170,8 +157,6 @@ private:
     ll::Expected<> _ensureAndAttachSubLand(Player& player, std::shared_ptr<Land> parent, std::shared_ptr<Land> sub);
 
     ll::Expected<> _processResizeSettlement(Player& player, LandResizeSettlement const& settlement);
-
-    ll::Expected<> _ensureLandWithDeletePolicy(Player& player, std::shared_ptr<Land> const& land, DeletePolicy policy);
 
     ll::Expected<> _processDeleteLand(Player& player, std::shared_ptr<Land> const& land, DeletePolicy policy);
 };

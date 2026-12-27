@@ -21,6 +21,7 @@
 #include "pland/infra/Overload.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/policy/LandPolicy.h"
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/service/LandHierarchyService.h"
 #include "pland/service/LandManagementService.h"
@@ -40,11 +41,12 @@ using namespace ll::form;
 
 
 void LandManagerGUI::sendMainMenu(Player& player, std::shared_ptr<Land> land) {
-    auto& instance          = PLand::getInstance();
-    auto& locator           = instance.getServiceLocator();
-    auto& managementService = locator.getLandManagementService();
+    auto& instance = PLand::getInstance();
+    auto& locator  = instance.getServiceLocator();
 
-    if (auto expected = managementService.ensureCanManageLand(player, land); !expected) {
+    if (auto expected =
+            LandPolicy::validateManage(instance.getLandRegistry(), player.getUuid(), land, player.getLocaleCode());
+        !expected) {
         feedback_utils::sendError(player, expected.error());
         return;
     }
@@ -135,9 +137,7 @@ void LandManagerGUI::sendMainMenu(Player& player, std::shared_ptr<Land> land) {
 
     // 前置校验已确认表单仅管理员和主人可用，剩余按钮只需要考虑其它状态
     bool const isAdmin     = instance.getLandRegistry().isOperator(player.getUuid());
-    bool const canOperLand = isAdmin ||             // 管理员
-                             !land->isLeased() ||   // 未租赁(普通领地)
-                             land->isLeaseActive(); // 租赁状态为正常
+    bool const canOperLand = LandPolicy::validateOperable(player, land, instance.getLandRegistry()).has_value();
 
     if (canOperLand) {
         fm.appendButton("编辑权限"_trl(localeCode), "textures/ui/sidebar_icons/promotag", "path", [land](Player& pl) {
@@ -191,25 +191,22 @@ void LandManagerGUI::sendMainMenu(Player& player, std::shared_ptr<Land> land) {
             });
         }
 
-        // 租赁领地需先买断, 功能未启用时不提供该操作
-        {
-            auto const& ownerlessConf   = ConfigProvider::getOwnerlessConfig();
-            bool const  operatorAllowed = isAdmin || ownerlessConf.allowSetOwnerlessByOwner;
-            bool const  stateAllowed    = !land->isOwnerless() && !land->isLeased();
-            if (ownerlessConf.enabled && operatorAllowed && stateAllowed) {
-                fm.appendButton("设为无主领地"_trl(localeCode), "textures/ui/deop.png", "path", [land](Player& pl) {
-                    confirmOwnerless(pl, land);
-                });
-            }
+        if (ConfigProvider::getOwnerlessConfig().enabled
+            && LandPolicy::validateSetOwnerless(player, land, instance.getLandRegistry(), locator.getLandPriceService())
+                   .has_value()) {
+            fm.appendButton("设为无主领地"_trl(localeCode), "textures/ui/deop.png", "path", [land](Player& pl) {
+                confirmOwnerless(pl, land);
+            });
         }
 
-        if (ConfigProvider::isSubLandEnabled() && land->canCreateSubLand()) {
+        if (ConfigProvider::isSubLandEnabled()
+            && LandPolicy::validateCreateSub(player, land, instance.getLandRegistry()).has_value()) {
             fm.appendButton("创建子领地"_trl(localeCode), "textures/ui/icon_recipe_nature", "path", [land](Player& pl) {
                 confirmCreateSubLand(pl, land);
             });
         }
 
-        if (land->isOrdinaryLand() && !land->isLeased()) {
+        if (LandPolicy::validateResize(player, land, instance.getLandRegistry()).has_value()) {
             fm.appendButton("调整范围"_trl(localeCode), "textures/ui/anvil_icon", "path", [land](Player& pl) {
                 confirmResizeLand(pl, land);
             });

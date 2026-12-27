@@ -12,10 +12,8 @@
 #include "pland/utils/TimeUtils.h"
 
 #include "ll/api/i18n/I18n.h"
-#include "ll/api/service/Bedrock.h"
 
 #include "mc/world/actor/player/Player.h"
-#include "mc/world/level/Level.h"
 
 namespace land {
 
@@ -370,10 +368,6 @@ ll::Expected<LandRefundSettlement> LandPolicy::validateRefund(
     }
 
     auto const& owner = land->getOwner();
-    auto        level = ll::service::getLevel();
-    if (!level || !level->getPlayer(owner)) {
-        return ll::makeStringError("领地主人不在线，无法退款"_trl(locale));
-    }
 
     LandRefundSettlement settlement{owner, 0};
     if (!recursive && land->getLastOriginalPurchasePrice() <= 0) {

@@ -1,9 +1,11 @@
 #include "LandHierarchyService.h"
 
 #include "pland/land/Land.h"
+#include "pland/land/policy/LandPolicy.h"
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/land/repo/TransactionContext.h"
-#include "pland/land/validator/LandCreateValidator.h"
+
+#include "ll/api/i18n/I18n.h"
 
 namespace land {
 namespace service {
@@ -16,29 +18,14 @@ struct LandHierarchyService::Impl {
 LandHierarchyService::LandHierarchyService(LandRegistry& registry) : impl(std::make_unique<Impl>(registry)) {}
 LandHierarchyService::~LandHierarchyService() {}
 
-#define UNEXPECTED_UNSUPPORTED_LEASED_ERR()                                                                            \
-    ll::makeStringError(                                                                                               \
-        "Leased land do not support adding any territorial hierarchy information; leasing and sub-land "               \
-        "are mutually exclusive."                                                                                      \
-    )
-
 ll::Expected<> LandHierarchyService::ensureBoughtLand(std::shared_ptr<Land> const& land) {
-    if (!land->isBought()) {
-        return UNEXPECTED_UNSUPPORTED_LEASED_ERR();
-    }
-    return {};
+    return LandPolicy::validateBoughtLand(land, ll::i18n::getDefaultLocaleCode());
 }
 
 ll::Expected<>
 LandHierarchyService::attachSubLand(std::shared_ptr<Land> const& parent, std::shared_ptr<Land> const& sub) {
-    if (!parent->isBought() || !sub->isBought()) {
-        return UNEXPECTED_UNSUPPORTED_LEASED_ERR();
-    }
-    if (!sub->isOrdinaryLand()) {
-        // 禁止两个领地家族整合
-        return ll::makeStringError("The land type does not match the required type");
-    }
-    if (auto expected = ensureSubLandLegal(parent, sub); !expected) {
+    if (auto expected = LandPolicy::validateSubLandRelation(parent, sub, *this, ll::i18n::getDefaultLocaleCode());
+        !expected) {
         return expected;
     }
     auto result = impl->mLandRegistry.executeTransaction({parent, sub}, [&](TransactionContext& ctx) -> bool {
@@ -60,8 +47,8 @@ LandHierarchyService::attachSubLand(std::shared_ptr<Land> const& parent, std::sh
 }
 
 ll::Expected<> LandHierarchyService::deleteSubLand(std::shared_ptr<Land> const& sub) {
-    if (!sub->isBought()) {
-        return UNEXPECTED_UNSUPPORTED_LEASED_ERR();
+    if (auto expected = LandPolicy::validateBoughtLand(sub, ll::i18n::getDefaultLocaleCode()); !expected) {
+        return expected;
     }
     if (!sub->isSubLand()) {
         return ll::makeStringError("The land type does not match the required type");
@@ -82,8 +69,8 @@ ll::Expected<> LandHierarchyService::deleteSubLand(std::shared_ptr<Land> const& 
 }
 
 ll::Expected<> LandHierarchyService::deleteLandRecursive(std::shared_ptr<Land> const& land) {
-    if (!land->isBought()) {
-        return UNEXPECTED_UNSUPPORTED_LEASED_ERR();
+    if (auto expected = LandPolicy::validateBoughtLand(land, ll::i18n::getDefaultLocaleCode()); !expected) {
+        return expected;
     }
     if (!land->isParentLand() && !land->isMixLand()) {
         return ll::makeStringError("The land type does not match the required type");
@@ -115,8 +102,8 @@ ll::Expected<> LandHierarchyService::deleteLandRecursive(std::shared_ptr<Land> c
 }
 
 ll::Expected<> LandHierarchyService::deleteParentLandAndPromoteChildren(std::shared_ptr<Land> const& parent) {
-    if (!parent->isBought()) {
-        return UNEXPECTED_UNSUPPORTED_LEASED_ERR();
+    if (auto expected = LandPolicy::validateBoughtLand(parent, ll::i18n::getDefaultLocaleCode()); !expected) {
+        return expected;
     }
     if (!parent->isParentLand()) {
         return ll::makeStringError("The land type does not match the required type");
@@ -148,8 +135,8 @@ ll::Expected<> LandHierarchyService::deleteParentLandAndPromoteChildren(std::sha
 }
 
 ll::Expected<> LandHierarchyService::deleteMixLandAndTransferChildren(std::shared_ptr<Land> const& mixLand) {
-    if (!mixLand->isBought()) {
-        return UNEXPECTED_UNSUPPORTED_LEASED_ERR();
+    if (auto expected = LandPolicy::validateBoughtLand(mixLand, ll::i18n::getDefaultLocaleCode()); !expected) {
+        return expected;
     }
     if (!mixLand->isMixLand()) {
         return ll::makeStringError("The land type does not match the required type");
@@ -304,23 +291,8 @@ LandHierarchyService::getSelfAndDescendants(std::shared_ptr<Land> const& land) c
 
 ll::Expected<>
 LandHierarchyService::ensureSubLandLegal(std::shared_ptr<Land> const& parent, std::shared_ptr<Land> const& sub) {
-    if (!parent->isBought() || !sub->isBought()) {
-        return UNEXPECTED_UNSUPPORTED_LEASED_ERR();
-    }
-    if (auto expected = LandCreateValidator::ensureLandRangeIsLegal(sub->getAABB(), sub->getDimensionId(), true);
-        !expected) {
-        return expected;
-    }
-    if (auto expected = LandCreateValidator::ensureSubLandPositionIsLegal(*this, parent, sub->getAABB()); !expected) {
-        return expected;
-    }
-    if (parent->getDimensionId() != sub->getDimensionId()) {
-        return ll::makeStringError("Sub land must be in the same dimension as parent land"_tr());
-    }
-    return {};
+    return LandPolicy::validateSubLandRelation(parent, sub, *this, ll::i18n::getDefaultLocaleCode());
 }
-
-#undef UNEXPECTED_UNSUPPORTED_LEASED_ERR
 
 } // namespace service
 } // namespace land

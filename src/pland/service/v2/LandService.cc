@@ -374,6 +374,7 @@ ll::Expected<> LandService::deleteLand(Player& player, std::shared_ptr<Land> lan
     if (auto res = impl->deleteLandByPolicy(player, land, policy); !res) {
         if (settlement->amount > 0) {
             if (auto revert = impl->revertRefundSettlement(*settlement); !revert) {
+                // TODO: 退款已成功但删除失败且回滚失败，领地保留且钱已退，后续处理方案待定
                 res.error().join(std::move(revert.error()));
             }
         }

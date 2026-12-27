@@ -24,8 +24,8 @@
 #include "pland/infra/TimerScheduler.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/policy/LandPolicy.h"
 #include "pland/land/repo/LandRegistry.h"
-#include "pland/land/validator/LandCreateValidator.h"
 #include "pland/selector/land/OrdinaryLandCreateSelector.h"
 #include "pland/service/LandHierarchyService.h"
 #include "pland/utils/FeedbackUtils.h"
@@ -260,23 +260,17 @@ LeasingService::~LeasingService() {
 }
 
 ll::Expected<> LeasingService::ensureLandLeased(std::shared_ptr<Land> const& land) const {
-    if (!land) {
-        return ll::makeStringError("land not found");
+    auto locale = ll::i18n::getDefaultLocaleCode();
+    if (auto expected = LandPolicy::validateLeasedLand(land, locale); !expected) {
+        if (land && land->isLeased() && !land->isOrdinaryLand()) {
+            PLand::getInstance().getSelf().getLogger().error(
+                "Data inconsistency detected: leased land {} has parent/child land, "
+                "this violates mutex condition",
+                land->getId()
+            );
+        }
+        return expected;
     }
-    if (!land->isLeased()) {
-        return ll::makeStringError("land is not in leased state");
-    }
-
-    // assert
-    if (!land->isOrdinaryLand()) {
-        PLand::getInstance().getSelf().getLogger().error(
-            "Data inconsistency detected: leased land {} has parent/child land, "
-            "this violates mutex condition",
-            land->getId()
-        );
-        return ll::makeStringError("leased land has invalid hierarchical relationship");
-    }
-
     return {};
 }
 
@@ -290,30 +284,18 @@ void LeasingService::refreshSchedule(std::shared_ptr<Land> const& land) {
 
 ll::Expected<>
 LeasingService::setStartAt(std::shared_ptr<Land> const& land, std::chrono::system_clock::time_point date) {
-    if (auto expected = ensureLandLeased(land); !expected) {
-        return expected;
-    }
     auto ts = time_utils::toSeconds(date);
-    if (!time_utils::ensureTimestamp(ts)) {
-        return ll::makeStringError("invalid timestamp");
-    }
-    if (ts >= land->getLeaseEndAt()) {
-        return ll::makeStringError("lease start time must be earlier than end time");
+    if (auto expected = LandPolicy::validateLeaseStartAt(land, ts, ll::i18n::getDefaultLocaleCode()); !expected) {
+        return expected;
     }
     land->setLeaseStartAt(ts);
     return {};
 }
 
 ll::Expected<> LeasingService::setEndAt(std::shared_ptr<Land> const& land, std::chrono::system_clock::time_point date) {
-    if (auto expected = ensureLandLeased(land); !expected) {
-        return expected;
-    }
     auto ts = time_utils::toSeconds(date);
-    if (!time_utils::ensureTimestamp(ts)) {
-        return ll::makeStringError("invalid timestamp");
-    }
-    if (ts <= land->getLeaseStartAt()) {
-        return ll::makeStringError("lease end time must be later than start time");
+    if (auto expected = LandPolicy::validateLeaseEndAt(land, ts, ll::i18n::getDefaultLocaleCode()); !expected) {
+        return expected;
     }
 
     auto now         = time_utils::nowSeconds();
@@ -349,11 +331,8 @@ ll::Expected<> LeasingService::setEndAt(std::shared_ptr<Land> const& land, std::
 }
 
 ll::Expected<> LeasingService::forceFreeze(std::shared_ptr<Land> const& land) {
-    if (auto expected = ensureLandLeased(land); !expected) {
+    if (auto expected = LandPolicy::validateFreezeLease(land, ll::i18n::getDefaultLocaleCode()); !expected) {
         return expected;
-    }
-    if (!land->isLeaseActive()) {
-        return ll::makeStringError("Only territories that are in a normal (Active) state can be forcibly frozen.");
     }
 
     auto now = time_utils::nowSeconds();
@@ -370,7 +349,7 @@ ll::Expected<> LeasingService::forceFreeze(std::shared_ptr<Land> const& land) {
 }
 
 ll::Expected<> LeasingService::forceRecycle(std::shared_ptr<Land> const& land) {
-    if (auto expected = ensureLandLeased(land); !expected) {
+    if (auto expected = LandPolicy::validateRecycleLease(land, ll::i18n::getDefaultLocaleCode()); !expected) {
         return expected;
     }
     return recycleLand(land, LandRecycleReason::ForceRecycle);
@@ -385,8 +364,9 @@ ll::Expected<> LeasingService::addTime(std::shared_ptr<Land> const& land, int se
 }
 
 ll::Expected<int> LeasingService::cleanExpiredLands(int daysOverdue) {
-    if (daysOverdue < 0) {
-        return ll::makeStringError("The overdue days must be a positive integer");
+    if (auto expected = LandPolicy::validateCleanExpiredDays(daysOverdue, ll::i18n::getDefaultLocaleCode());
+        !expected) {
+        return ll::forwardError(expected.error());
     }
 
     int  count       = 0;
@@ -436,6 +416,7 @@ ll::Expected<> LeasingService::toBought(std::shared_ptr<Land> const& land) {
     if (auto expected = ensureLandLeased(land); !expected) {
         return expected;
     }
+    // TODO: 转换为买断需管理员身份校验，LandPolicy::validateToBought 需要操作者 UUID，待确定接口后接入
 
     land->setHoldType(LandHoldType::Bought); // 转为购买模式
     land->setLeaseState(LeaseState::None);   // 重置状态
@@ -447,6 +428,7 @@ ll::Expected<> LeasingService::toBought(std::shared_ptr<Land> const& land) {
 }
 
 ll::Expected<> LeasingService::toLeased(std::shared_ptr<Land> const& land, int days) {
+    // TODO: 转换为租赁需管理员身份校验，LandPolicy::validateToLeased 需要操作者 UUID，待确定接口后接入
     if (!land) {
         return ll::makeStringError("land is null");
     }
@@ -473,54 +455,44 @@ ll::Expected<> LeasingService::toLeased(std::shared_ptr<Land> const& land, int d
 
 ll::Expected<std::shared_ptr<Land>>
 LeasingService::leaseLand(Player& player, OrdinaryLandCreateSelector* selector, int days) {
-    if (!ConfigProvider::isLeasingEnabled()) {
-        return ll::makeStringError("租赁模式未启用"_trl(player.getLocaleCode()));
-    }
+    auto locale = player.getLocaleCode();
     if (!selector) {
-        return ll::makeStringError("无效选区"_trl(player.getLocaleCode()));
-    }
-    if (!Config::ensureLeasingDimensionAllowed(selector->getDimensionId())) {
-        return ll::makeStringError("你所在的维度无法租赁领地"_trl(player.getLocaleCode()));
-    }
-
-    auto const& duration = ConfigProvider::getLeasingConfig().duration;
-    if (days < duration.minPeriod || days > duration.maxPeriod) {
-        return ll::makeStringError("租赁天数不合法"_trl(player.getLocaleCode()));
+        return ll::makeStringError("无效选区"_trl(locale));
     }
 
     auto range = selector->newLandAABB();
     if (!range) {
-        return ll::makeStringError("选区范围无效"_trl(player.getLocaleCode()));
+        return ll::makeStringError("选区范围无效"_trl(locale));
     }
     range->canonicalize();
+
+    auto land = selector->newLand();
+    if (!land) {
+        return ll::makeStringError("选区范围无效"_trl(locale));
+    }
+    if (auto expected = LandPolicy::validateCreateLeasedLand(player, land, days, impl->mRegistry); !expected) {
+        return ll::forwardError(expected.error());
+    }
 
     auto rentExp = impl->mLandPriceService.calculateDailyRent(*range, selector->getDimensionId(), selector->is3D());
     if (!rentExp) {
         PLand::getInstance().getSelf().getLogger().error(rentExp.error().message());
-        return ll::makeStringError("价格表达式解析失败，请联系管理员"_trl(player.getLocaleCode()));
+        return ll::makeStringError("价格表达式解析失败，请联系管理员"_trl(locale));
     }
 
     auto totalCost = rentExp.value() * static_cast<long long>(days);
 
     auto& economy = EconomySystem::getInstance();
     if (!economy->reduce(player.getUuid(), totalCost)) {
-        return ll::makeStringError("您的余额不足，无法租赁"_trl(player.getLocaleCode()));
+        return ll::makeStringError("您的余额不足，无法租赁"_trl(locale));
     }
 
-    auto land = selector->newLand();
-    auto now  = time_utils::nowSeconds();
-
-    assert(land);
+    auto now = time_utils::nowSeconds();
 
     land->setHoldType(LandHoldType::Leased);
     land->setLeaseState(LeaseState::Active);
     land->setLeaseStartAt(now);
     land->setLeaseEndAt(now + time_utils::toSeconds(days));
-
-    if (auto res = LandCreateValidator::validateCreateOrdinaryLand(impl->mRegistry, player, land); !res) {
-        (void)economy->add(player.getUuid(), totalCost);
-        return ll::forwardError(res.error());
-    }
 
     if (auto res = impl->mRegistry.addOrdinaryLand(land); !res) {
         (void)economy->add(player.getUuid(), totalCost);
@@ -536,17 +508,8 @@ LeasingService::leaseLand(Player& player, OrdinaryLandCreateSelector* selector, 
 }
 
 ll::Expected<> LeasingService::renewLease(Player& player, std::shared_ptr<Land> const& land, int days) {
-    if (auto expected = ensureLandLeased(land); !expected) {
+    if (auto expected = LandPolicy::validateRenewLease(player, land, days, impl->mRegistry); !expected) {
         return expected;
-    }
-
-    auto const& duration = ConfigProvider::getLeasingConfig().duration;
-    if (days < duration.minPeriod || days > duration.maxPeriod) {
-        return ll::makeStringError("续租天数不合法"_trl(player.getLocaleCode()));
-    }
-
-    if (!land->isOwner(player.getUuid()) && !impl->mRegistry.isOperator(player.getUuid())) {
-        return ll::makeStringError("操作失败，您不是领地主人"_trl(player.getLocaleCode()));
     }
 
     auto detail = impl->mLandPriceService.calculateRenewCost(land, days);

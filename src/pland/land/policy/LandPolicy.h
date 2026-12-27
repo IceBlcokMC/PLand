@@ -140,7 +140,7 @@ public:
         LandRegistry&                registry
     );
 
-    /// 退款检查：租赁状态、归属类型、主人在线状态，返回结算信息（无需退款时金额为 0）
+    /// 退款检查：租赁状态、归属类型，返回结算信息（无需退款时金额为 0）
     LDNDAPI static ll::Expected<LandRefundSettlement> validateRefund(
         std::shared_ptr<Land> const& land,
         bool                         recursive,
