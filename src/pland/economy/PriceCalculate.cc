@@ -58,7 +58,7 @@ ll::Expected<double> PriceCalculate::eval(std::string const& code, Variable cons
     if (!parser.compile(code, expr)) {
         std::ostringstream oss;
         for (std::size_t i = 0; i < parser.error_count(); ++i) {
-            const auto& error = parser.get_error(i);
+            auto const& error = parser.get_error(i);
             oss << fmt::format(
                 "ExprTK error {}: type={}, pos={}, msg={}",
                 i,
@@ -74,14 +74,14 @@ ll::Expected<double> PriceCalculate::eval(std::string const& code, Variable cons
 }
 
 
-int PriceCalculate::calculateDiscountPrice(double originalPrice, double discountRate) {
+int64_t PriceCalculate::calculateDiscountPrice(double originalPrice, double discountRate) {
     // discountRate为1时表示原价，为0.9时表示打9折
-    return (int)(originalPrice * discountRate);
+    return static_cast<int64_t>(originalPrice * discountRate);
 }
 
-int PriceCalculate::calculateRefundsPrice(double originalPrice, double refundRate) {
+int64_t PriceCalculate::calculateRefundsPrice(double originalPrice, double refundRate) {
     // refundRate为1时表示全额退款，为0.9时表示退还90%
-    return (int)(originalPrice * refundRate);
+    return static_cast<int64_t>(originalPrice * refundRate);
 }
 
 

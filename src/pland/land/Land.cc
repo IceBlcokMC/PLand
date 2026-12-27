@@ -238,12 +238,12 @@ void               Land::setName(std::string const& name) {
     markDirty();
 }
 
-int  Land::getLastOriginalPurchasePrice() const { return impl->mContext.lastOriginalPurchasePrice; }
-void Land::setLastOriginalPurchasePrice(int price) {
+int64_t Land::getLastOriginalPurchasePrice() const { return impl->mContext.lastOriginalPurchasePrice; }
+void    Land::setLastOriginalPurchasePrice(int64_t price) {
     impl->mContext.lastOriginalPurchasePrice = price;
     markDirty();
 }
-int  Land::getOriginalBuyPrice() const { return getLastOriginalPurchasePrice(); }
+int  Land::getOriginalBuyPrice() const { return static_cast<int>(getLastOriginalPurchasePrice()); }
 void Land::setOriginalBuyPrice(int price) { setLastOriginalPurchasePrice(price); }
 
 LandHoldType Land::getHoldType() const { return impl->mContext.holdType; }

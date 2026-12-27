@@ -136,9 +136,9 @@ public:
 
     LDAPI void setName(std::string const& name);
 
-    LDNDAPI int getLastOriginalPurchasePrice() const;
+    LDNDAPI int64_t getLastOriginalPurchasePrice() const;
 
-    LDAPI void setLastOriginalPurchasePrice(int price);
+    LDAPI void setLastOriginalPurchasePrice(int64_t price);
 
     [[deprecated("Use getLastOriginalPurchasePrice()")]]
     LDNDAPI int getOriginalBuyPrice() const;

@@ -138,12 +138,12 @@ declare module "@pland" {
         /**
          * 获取领地购买价格
          */
-        getLastOriginalPurchasePrice(): number;
+        getLastOriginalPurchasePrice(): bigint;
 
         /**
          * 设置领地购买价格
          */
-        setLastOriginalPurchasePrice(price: number): void;
+        setLastOriginalPurchasePrice(price: bigint | number): void;
 
         /**
          * 获取领地持有类型

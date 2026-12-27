@@ -261,8 +261,7 @@ ll::Expected<std::shared_ptr<Land>> LandService::createOrdinaryLand(Player& play
         return ll::makeStringError("您的余额不足，无法购买"_trl(localeCode));
     }
 
-    // TODO: 领地购买价格存储为 int，经济金额为 int64_t，存在截断风险
-    land->setLastOriginalPurchasePrice(static_cast<int>(cost));
+    land->setLastOriginalPurchasePrice(cost);
     if (auto res = impl->mRegistry.addOrdinaryLand(land); !res) {
         (void)economy->add(player.getUuid(), cost);
         return ll::forwardError(res.error());
@@ -303,8 +302,7 @@ LandService::createSubLand(Player& player, std::shared_ptr<Land> const& parent, 
         return ll::makeStringError("您的余额不足，无法购买"_trl(localeCode));
     }
 
-    // TODO: 领地购买价格存储为 int，经济金额为 int64_t，存在截断风险
-    sub->setLastOriginalPurchasePrice(static_cast<int>(cost));
+    sub->setLastOriginalPurchasePrice(cost);
     if (auto res = impl->mHierarchy.attachSubLand(parent, sub); !res) {
         (void)economy->add(player.getUuid(), cost);
         return ll::forwardError(res.error());
@@ -343,8 +341,7 @@ ll::Expected<> LandService::resizeLand(Player& player, std::shared_ptr<Land> con
         return ll::makeStringError("操作失败，当前领地无法调整大小"_trl(localeCode));
     }
     impl->mRegistry.refreshLandRange(land);
-    // TODO: 领地购买价格存储为 int，经济金额为 int64_t，存在截断风险
-    land->setLastOriginalPurchasePrice(static_cast<int>(settlement->newTotalPrice));
+    land->setLastOriginalPurchasePrice(settlement->newTotalPrice);
 
     // TODO: LandResizedEvent 不应依赖玩家操作流程，后续补充独立的事件编排
     ll::event::EventBus::getInstance().publish(event::LandResizedEvent{land, newRange});

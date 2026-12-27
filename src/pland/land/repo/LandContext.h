@@ -5,6 +5,7 @@
 #include "pland/enums/LandOwnershipKind.h"
 #include "pland/enums/LeaseState.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -113,7 +114,7 @@ struct LandContext final {
     std::optional<std::string> previousOwner{};                 // 上一任领地主人(原始值，可能是 XUID)
     std::vector<std::string>   members{};                       // 领地成员
     std::string                nickname{"Unnamed territories"}; // 领地名称
-    int                        lastOriginalPurchasePrice{0};    // 原始购买价格
+    int64_t                    lastOriginalPurchasePrice{0};    // 原始购买价格
     LandHoldType               holdType{LandHoldType::Bought};  // 购买/租赁模式
     struct LeaseInfo {
         LeaseState state{LeaseState::None}; // 租赁状态

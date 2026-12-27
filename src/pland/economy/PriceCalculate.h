@@ -44,12 +44,12 @@ public:
     /**
      * @brief 计算折扣价
      */
-    LDNDAPI static int calculateDiscountPrice(double originalPrice, double discountRate);
+    LDNDAPI static int64_t calculateDiscountPrice(double originalPrice, double discountRate);
 
     /**
      * @brief 计算退款金额
      */
-    LDNDAPI static int calculateRefundsPrice(double originalPrice, double refundRate);
+    LDNDAPI static int64_t calculateRefundsPrice(double originalPrice, double refundRate);
 };
 
 

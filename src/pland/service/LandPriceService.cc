@@ -67,7 +67,7 @@ ll::Expected<long long> LandPriceService::calculateDailyRent(LandAABB const& ran
     if (!result) {
         return result.error();
     }
-    return std::llround(result.value().mDiscountedPrice);
+    return result.value().mDiscountedPrice;
 }
 
 ll::Expected<long long>
@@ -82,7 +82,7 @@ LandPriceService::calculateRenewCost(std::shared_ptr<Land> const& land, int days
     LeaseCostDetail detail{};
     if (!land || !land->isLeased()) return detail;
 
-    auto dailyRent = 0;
+    auto dailyRent = int64_t{0};
     if (auto calc = calculateDailyRent(land->getAABB(), land->getDimensionId(), land->is3D())) {
         dailyRent = calc.value();
     }
@@ -127,7 +127,7 @@ LandPriceService::executeFormula(LandAABB const& range, int dimId, std::string c
     }
 
     auto discountedPrice = PriceCalculate::calculateDiscountPrice(original, ConfigProvider::getDiscountRate());
-    return PriceResult{static_cast<long long>(original), discountedPrice, multipliers};
+    return PriceResult{static_cast<int64_t>(original), discountedPrice, multipliers};
 }
 
 
