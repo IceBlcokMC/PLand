@@ -120,6 +120,8 @@ std::string LandPolicyError::message(std::string_view locale) const noexcept {
             return "子领地必须是3D领地"_trl(locale);
         case LandPolicyErrorCode::SubLandDimensionMismatch:
             return "子领地必须与父领地位于同一维度"_trl(locale);
+        case LandPolicyErrorCode::InvalidLandOwner:
+            return "领地归属者无效"_trl(locale);
         case LandPolicyErrorCode::None:
             return "无错误"_trl(locale);
         }

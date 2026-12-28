@@ -425,7 +425,7 @@ ll::Expected<std::shared_ptr<Land>> LandManagementService::_payMoneyAndCreateOrd
 
 ll::Expected<> LandManagementService::_addOrdinaryLand(Player& player, std::shared_ptr<Land> ptr) {
     assert(ptr != nullptr);
-    if (auto res = LandPolicy::validateCreateOrdinary(impl->mRegistry, player, ptr); !res) {
+    if (auto res = LandPolicy::validateCreateOrdinary(impl->mRegistry, ptr); !res) {
         return res;
     }
     return impl->mRegistry.addOrdinaryLand(ptr);
@@ -462,7 +462,7 @@ ll::Expected<> LandManagementService::_ensureAndAttachSubLand(
     std::shared_ptr<Land> parent,
     std::shared_ptr<Land> sub
 ) {
-    auto expected = LandPolicy::validateCreateSub(impl->mRegistry, player, parent, sub->getAABB());
+    auto expected = LandPolicy::validateCreateSub(impl->mRegistry, player.getUuid(), parent, sub);
     if (expected) {
         // 验证通过，进行附加操作
         expected = LandHierarchy::attachSubLand(impl->mRegistry, parent, sub);

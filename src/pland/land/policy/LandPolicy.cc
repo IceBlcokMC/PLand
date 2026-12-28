@@ -14,14 +14,15 @@
 
 #include "ll/api/i18n/I18n.h"
 
+#include "mc/platform/UUID.h"
 #include "mc/world/actor/player/Player.h"
 
 namespace land {
 
 namespace {
 
-ll::Expected<> validateOrdinaryCreateConfig(Player& player, bool is3D) {
-    if (!ConfigProvider::isDimensionAllowedForPurchase(player.getDimensionId())) {
+ll::Expected<> validateOrdinaryCreateConfig(LandDimid dimid, bool is3D) {
+    if (!ConfigProvider::isDimensionAllowedForPurchase(dimid)) {
         return ll::makeError<LandPolicyError>(LandPolicyErrorCode::DimensionNotAllowedForPurchase);
     }
     if (!ConfigProvider::isPurchaseModeEnabled(is3D)) {
@@ -30,8 +31,9 @@ ll::Expected<> validateOrdinaryCreateConfig(Player& player, bool is3D) {
     return {};
 }
 
-ll::Expected<> validateSubCreateConfig(Player& player, std::shared_ptr<Land> const& parent, LandRegistry& registry) {
-    return LandPolicy::validateManage(registry, player.getUuid(), parent)
+ll::Expected<>
+validateSubCreateConfig(mce::UUID const& playerUuid, std::shared_ptr<Land> const& parent, LandRegistry& registry) {
+    return LandPolicy::validateManage(registry, playerUuid, parent)
         .and_then([&]() -> ll::Expected<> {
             if (!ConfigProvider::isSubLandEnabled()) {
                 return ll::makeError<LandPolicyError>(LandPolicyErrorCode::SubLandDisabled);
@@ -49,7 +51,7 @@ ll::Expected<> validateSubCreateConfig(Player& player, std::shared_ptr<Land> con
                 return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasedLandCannotCreateSub);
             }
             // 无主领地派生子领地仅管理员可操作，仅检查直接父领地，不限制整棵树
-            if (parent->isOwnerless() && !registry.isOperator(player.getUuid())) {
+            if (parent->isOwnerless() && !registry.isOperator(playerUuid)) {
                 return ll::makeError<LandPolicyError>(LandPolicyErrorCode::OwnerlessSubRequiresAdmin);
             }
             return {};
@@ -60,6 +62,13 @@ ll::Expected<> validateSubCreateConfig(Player& player, std::shared_ptr<Land> con
             }
             return {};
         });
+}
+
+ll::Expected<> validateCreateLandOwner(std::shared_ptr<Land> const& land) {
+    if (!land->isPlayerOwned() || land->getOwner() == mce::UUID::EMPTY() || !mce::UUID::canParse(land->getRawOwner())) {
+        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidLandOwner);
+    }
+    return {};
 }
 
 ll::Expected<> validateLeasingMode(std::shared_ptr<Land> const& land) {
@@ -120,11 +129,11 @@ ll::Expected<> LandPolicy::validateOperable(LandRegistry& registry, Player& play
     return {};
 }
 
-ll::Expected<> LandPolicy::validatePlayerLandCount(LandRegistry& registry, mce::UUID const& uuid) {
+ll::Expected<> LandPolicy::validatePlayerLandCount(LandRegistry& registry, mce::UUID const& uuid, bool adminExempt) {
     auto const  count = static_cast<int>(registry.getLands(uuid).size());
     auto const& conf  = ConfigProvider::getConstraintsConfig();
 
-    if (!registry.isOperator(uuid) && count >= conf.maxLandsPerPlayer) {
+    if ((!adminExempt || !registry.isOperator(uuid)) && count >= conf.maxLandsPerPlayer) {
         return ll::makeError<LandPolicyError>(
             LandPolicyErrorCode::PlayerLandCountExceeded,
             LandPolicyError::PlayerLandCount{count, conf.maxLandsPerPlayer}
@@ -134,34 +143,46 @@ ll::Expected<> LandPolicy::validatePlayerLandCount(LandRegistry& registry, mce::
 }
 
 ll::Expected<> LandPolicy::validateCreateOrdinary(LandRegistry& registry, Player& player, bool is3D) {
-    return validateOrdinaryCreateConfig(player, is3D).and_then([&]() {
+    return validateOrdinaryCreateConfig(player.getDimensionId(), is3D).and_then([&]() {
         return validatePlayerLandCount(registry, player.getUuid());
     });
 }
 
-ll::Expected<>
-LandPolicy::validateCreateOrdinary(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land) {
-    return validateOrdinaryCreateConfig(player, land->is3D())
-        .and_then([&]() { return validatePlayerLandCount(registry, player.getUuid()); })
+ll::Expected<> LandPolicy::validateCreateOrdinary(LandRegistry& registry, std::shared_ptr<Land> const& land) {
+    if (!land) {
+        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+    }
+    return validateCreateLandOwner(land)
+        .and_then([&]() { return validateOrdinaryCreateConfig(land->getDimensionId(), land->is3D()); })
+        .and_then([&]() { return validatePlayerLandCount(registry, land->getOwner()); })
         .and_then([&]() { return LandCreateValidator::validateCreateOrdinary(registry, land); });
 }
 
 ll::Expected<>
 LandPolicy::validateCreateSub(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& parent) {
-    return validateSubCreateConfig(player, parent, registry).and_then([&]() {
+    return validateSubCreateConfig(player.getUuid(), parent, registry).and_then([&]() {
         return validatePlayerLandCount(registry, player.getUuid());
     });
 }
 
 ll::Expected<> LandPolicy::validateCreateSub(
     LandRegistry&                registry,
-    Player&                      player,
+    mce::UUID const&             playerUuid,
     std::shared_ptr<Land> const& parent,
-    LandAABB const&              range
+    std::shared_ptr<Land> const& sub
 ) {
-    return validateSubCreateConfig(player, parent, registry)
-        .and_then([&]() { return validatePlayerLandCount(registry, player.getUuid()); })
-        .and_then([&]() { return LandCreateValidator::validateCreateSub(registry, parent, range); });
+    if (!parent || !sub) {
+        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+    }
+    return validateSubCreateConfig(playerUuid, parent, registry)
+        .and_then([&]() -> ll::Expected<> {
+            if (sub->isPlayerOwned()) {
+                return validatePlayerLandCount(registry, sub->getOwner());
+            }
+            return {};
+        })
+        .and_then([&]() { return validateSubLandRelation(parent, sub); })
+        .and_then([&]() { return LandCreateValidator::validateCreateSub(registry, parent, sub->getAABB()); });
 }
 
 ll::Expected<> LandPolicy::validateResize(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land) {
@@ -393,7 +414,8 @@ LandPolicy::validateRefund(service::LandPriceService& price, std::shared_ptr<Lan
         return settlement;
     }
     // TODO:
-    // 递归退款汇总整棵子树价值后只退给根领地主人，子领地转让后再新建子领地可能出现主人与付款人不同，后续研究按人退款
+    // 递归退款汇总整棵子树价值后只结算给根领地主人；子领地可能已转让给其他玩家，
+    // 其付款部分会被并入根领地主人的退款，需要研究按人退款
     settlement.amount = recursive ? price.getRefundAmountRecursively(land) : price.getRefundAmount(land);
     return settlement;
 }

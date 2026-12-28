@@ -68,6 +68,7 @@ enum class LandPolicyErrorCode : uint8_t {
     SubLandMustBe3D                = 52,
     SubLandDimensionMismatch       = 53,
     PlayerLandCountExceeded        = 54,
+    InvalidLandOwner               = 55,
 };
 
 class LandPolicyError final : public ll::ErrorInfoBase {

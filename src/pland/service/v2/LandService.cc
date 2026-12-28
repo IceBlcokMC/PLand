@@ -159,6 +159,62 @@ struct LandService::Impl {
             break;
         }
     }
+
+    ll::Expected<LandBuySettlement>
+    calculateOrdinaryBuySettlement(std::shared_ptr<Land> const& land, mce::UUID const& payerUuid) const {
+        LandBuySettlement settlement{payerUuid, 0};
+        if (!ConfigProvider::isEconomySystemEnabled()) {
+            return settlement;
+        }
+        auto price = mPrice.getOrdinaryLandPrice(land->getAABB(), land->getDimensionId(), land->is3D());
+        if (!price) {
+            return ll::makeStringError("价格表达式解析失败，请联系管理员"_tr());
+        }
+        settlement.amount = price->mDiscountedPrice;
+        return settlement;
+    }
+
+    ll::Expected<LandBuySettlement>
+    calculateSubBuySettlement(std::shared_ptr<Land> const& sub, mce::UUID const& payerUuid) const {
+        LandBuySettlement settlement{payerUuid, 0};
+        if (!ConfigProvider::isEconomySystemEnabled()) {
+            return settlement;
+        }
+        auto price = mPrice.getSubLandPrice(sub->getAABB(), sub->getDimensionId());
+        if (!price) {
+            return ll::makeStringError("价格表达式解析失败，请联系管理员"_tr());
+        }
+        settlement.amount = price->mDiscountedPrice;
+        return settlement;
+    }
+
+    ll::Expected<>
+    payForLand(Player& player, LandBuySettlement const& settlement, LandType landType, int64_t& actualCost) {
+        actualCost       = settlement.amount;
+        auto beforeEvent = event::PlayerBuyLandBeforeEvent{player, actualCost, landType};
+        ll::event::EventBus::getInstance().publish(beforeEvent);
+        if (beforeEvent.isCancelled()) {
+            return ll::makeStringError("操作失败，请求被取消"_trl(player.getLocaleCode()));
+        }
+        auto& economy = EconomySystem::getInstance();
+        if (!economy->reduce(settlement.payerUuid, actualCost)) {
+            return ll::makeStringError("您的余额不足，无法购买"_trl(player.getLocaleCode()));
+        }
+        return {};
+    }
+
+    void revertBuyPayment(mce::UUID const& payerUuid, int64_t actualCost) const {
+        if (actualCost <= 0) {
+            return;
+        }
+        (void)EconomySystem::getInstance()->add(payerUuid, actualCost);
+    }
+
+    static void
+    publishBuyAfter(Player& player, std::shared_ptr<Land> const& land, int64_t actualCost, LandType landType) {
+        ll::event::EventBus::getInstance().publish(event::PlayerBuyLandAfterEvent{player, land, actualCost});
+        ll::event::EventBus::getInstance().publish(event::PlayerRequestCreateLandEvent{player, landType});
+    }
 };
 
 LandService::LandService(PLand& mod, LandPriceService& price) : impl(std::make_unique<Impl>(mod, price)) {}
@@ -226,85 +282,113 @@ LandService::getResizeSettlement(Player& player, std::shared_ptr<Land> const& la
     return impl->calculateResizeSettlement(player, land, newRange);
 }
 
-ll::Expected<std::shared_ptr<Land>> LandService::createOrdinaryLand(Player& player, LandAABB range, bool is3D) {
-    auto localeCode = player.getLocaleCode();
-    auto dimid      = player.getDimensionId();
-    range.canonicalize();
+ll::Expected<> LandService::registerOrdinaryLand(std::shared_ptr<Land> const& land) {
+    if (auto res = LandPolicy::validateCreateOrdinary(impl->mRegistry, land); !res) {
+        return res;
+    }
+    // TODO: 后续补领地注册/创建事件
+    return impl->mRegistry.addOrdinaryLand(land);
+}
 
-    auto land = Land::make(range, dimid, is3D, player.getUuid());
-    if (auto res = LandPolicy::validateCreateOrdinary(impl->mRegistry, player, land); !res) {
-        return ll::forwardError(res.error());
+ll::Expected<> LandService::registerSubLand(std::shared_ptr<Land> const& parent, std::shared_ptr<Land> const& sub) {
+    if (!sub) {
+        return ll::makeStringError("操作失败，领地不存在"_tr());
+    }
+    if (auto res = LandPolicy::validateCreateSub(impl->mRegistry, sub->getOwner(), parent, sub); !res) {
+        return res;
+    }
+    return LandHierarchy::attachSubLand(impl->mRegistry, parent, sub);
+}
+
+ll::Expected<LandBuySettlement>
+LandService::getOrdinaryLandSettlement(std::shared_ptr<Land> const& land, mce::UUID const& payerUuid) const {
+    if (!land) {
+        return ll::makeStringError("操作失败，领地不存在"_tr());
+    }
+    return impl->calculateOrdinaryBuySettlement(land, payerUuid);
+}
+
+ll::Expected<LandBuySettlement>
+LandService::getSubLandSettlement(std::shared_ptr<Land> const& sub, mce::UUID const& payerUuid) const {
+    if (!sub) {
+        return ll::makeStringError("操作失败，领地不存在"_tr());
+    }
+    return impl->calculateSubBuySettlement(sub, payerUuid);
+}
+
+ll::Expected<>
+LandService::buyOrdinaryLand(Player& player, std::shared_ptr<Land> const& land, LandBuySettlement const& settlement) {
+    if (auto res = LandPolicy::validateCreateOrdinary(impl->mRegistry, land); !res) {
+        return res;
     }
 
-    int64_t cost = 0;
-    if (ConfigProvider::isEconomySystemEnabled()) {
-        auto price = impl->mPrice.getOrdinaryLandPrice(range, dimid, is3D);
-        if (!price) {
-            return ll::makeStringError("价格表达式解析失败，请联系管理员"_trl(localeCode));
-        }
-        cost = price->mDiscountedPrice;
+    int64_t actualCost = 0;
+    if (auto res = impl->payForLand(player, settlement, LandType::Ordinary, actualCost); !res) {
+        return res;
     }
 
-    auto beforeEvent = event::PlayerBuyLandBeforeEvent{player, cost, LandType::Ordinary};
-    ll::event::EventBus::getInstance().publish(beforeEvent);
-    if (beforeEvent.isCancelled()) {
-        return ll::makeStringError("操作失败，请求被取消"_trl(localeCode));
-    }
-
-    auto& economy = EconomySystem::getInstance();
-    if (!economy->reduce(player.getUuid(), cost)) {
-        return ll::makeStringError("您的余额不足，无法购买"_trl(localeCode));
-    }
-
-    land->setLastOriginalPurchasePrice(cost);
+    land->setLastOriginalPurchasePrice(actualCost);
     if (auto res = impl->mRegistry.addOrdinaryLand(land); !res) {
-        (void)economy->add(player.getUuid(), cost);
-        return ll::forwardError(res.error());
+        impl->revertBuyPayment(settlement.payerUuid, actualCost);
+        return res;
     }
 
-    ll::event::EventBus::getInstance().publish(event::PlayerBuyLandAfterEvent{player, land, cost});
-    ll::event::EventBus::getInstance().publish(event::PlayerRequestCreateLandEvent{player, LandType::Ordinary});
+    Impl::publishBuyAfter(player, land, actualCost, LandType::Ordinary);
+    return {};
+}
+
+ll::Expected<> LandService::buySubLand(
+    Player&                      player,
+    std::shared_ptr<Land> const& parent,
+    std::shared_ptr<Land> const& sub,
+    LandBuySettlement const&     settlement
+) {
+    if (auto res = LandPolicy::validateCreateSub(impl->mRegistry, player.getUuid(), parent, sub); !res) {
+        return res;
+    }
+
+    int64_t actualCost = 0;
+    if (auto res = impl->payForLand(player, settlement, LandType::Sub, actualCost); !res) {
+        return res;
+    }
+
+    sub->setLastOriginalPurchasePrice(actualCost);
+    if (auto res = LandHierarchy::attachSubLand(impl->mRegistry, parent, sub); !res) {
+        impl->revertBuyPayment(settlement.payerUuid, actualCost);
+        return res;
+    }
+
+    Impl::publishBuyAfter(player, sub, actualCost, LandType::Sub);
+    return {};
+}
+
+ll::Expected<std::shared_ptr<Land>> LandService::buyOrdinaryLand(Player& player, LandAABB range, bool is3D) {
+    range.canonicalize();
+    auto land       = Land::make(range, player.getDimensionId(), is3D, player.getUuid());
+    auto settlement = getOrdinaryLandSettlement(land, player.getUuid());
+    if (!settlement) {
+        return ll::forwardError(settlement.error());
+    }
+    if (auto res = buyOrdinaryLand(player, land, *settlement); !res) {
+        return ll::forwardError(res.error());
+    }
     return land;
 }
 
 ll::Expected<std::shared_ptr<Land>>
-LandService::createSubLand(Player& player, std::shared_ptr<Land> const& parent, LandAABB range) {
-    auto localeCode = player.getLocaleCode();
+LandService::buySubLand(Player& player, std::shared_ptr<Land> const& parent, LandAABB range) {
+    if (!parent) {
+        return ll::makeStringError("操作失败，领地不存在"_tr());
+    }
     range.canonicalize();
-
-    if (auto res = LandPolicy::validateCreateSub(impl->mRegistry, player, parent, range); !res) {
+    auto sub        = Land::make(range, parent->getDimensionId(), true, parent->getOwner());
+    auto settlement = getSubLandSettlement(sub, player.getUuid());
+    if (!settlement) {
+        return ll::forwardError(settlement.error());
+    }
+    if (auto res = buySubLand(player, parent, sub, *settlement); !res) {
         return ll::forwardError(res.error());
     }
-
-    int64_t cost = 0;
-    if (ConfigProvider::isEconomySystemEnabled()) {
-        auto price = impl->mPrice.getSubLandPrice(range, parent->getDimensionId());
-        if (!price) {
-            return ll::makeStringError("价格表达式解析失败，请联系管理员"_trl(localeCode));
-        }
-        cost = price->mDiscountedPrice;
-    }
-
-    auto beforeEvent = event::PlayerBuyLandBeforeEvent{player, cost, LandType::Sub};
-    ll::event::EventBus::getInstance().publish(beforeEvent);
-    if (beforeEvent.isCancelled()) {
-        return ll::makeStringError("操作失败，请求被取消"_trl(localeCode));
-    }
-
-    auto  sub     = Land::make(range, parent->getDimensionId(), true, parent->getOwner());
-    auto& economy = EconomySystem::getInstance();
-    if (!economy->reduce(player.getUuid(), cost)) {
-        return ll::makeStringError("您的余额不足，无法购买"_trl(localeCode));
-    }
-
-    sub->setLastOriginalPurchasePrice(cost);
-    if (auto res = LandHierarchy::attachSubLand(impl->mRegistry, parent, sub); !res) {
-        (void)economy->add(player.getUuid(), cost);
-        return ll::forwardError(res.error());
-    }
-
-    ll::event::EventBus::getInstance().publish(event::PlayerBuyLandAfterEvent{player, sub, cost});
-    ll::event::EventBus::getInstance().publish(event::PlayerRequestCreateLandEvent{player, LandType::Sub});
     return sub;
 }
 
