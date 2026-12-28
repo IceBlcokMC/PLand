@@ -53,11 +53,3 @@ std::string LandServiceErrorCategory::message(int value, std::any const&, std::s
 }
 
 } // namespace land::service
-
-namespace land::infra {
-
-IErrorCategory const& ErrorCodeTraits<service::LandServiceErrorCode>::category() noexcept {
-    return service::LandServiceErrorCategory::getInstance();
-}
-
-} // namespace land::infra

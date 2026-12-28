@@ -83,11 +83,12 @@ class LandPolicyErrorCategory final : public infra::IErrorCategory {
 public:
     inline static constexpr std::string_view kCategoryName = "Policy";
 
-    static LandPolicyErrorCategory const& getInstance() noexcept;
+    LDNDAPI static LandPolicyErrorCategory const& getInstance() noexcept;
 
-    [[nodiscard]] std::string_view name() const noexcept override;
+    [[nodiscard]] LDAPI std::string_view name() const noexcept override;
 
-    [[nodiscard]] std::string message(int value, std::any const& ctx, std::string_view locale) const noexcept override;
+    [[nodiscard]] LDAPI std::string
+                        message(int value, std::any const& ctx, std::string_view locale) const noexcept override;
 };
 
 } // namespace land
@@ -96,7 +97,9 @@ namespace land::infra {
 
 template <>
 struct ErrorCodeTraits<LandPolicyErrorCode> {
-    static IErrorCategory const& category() noexcept;
+    [[nodiscard]] inline static IErrorCategory const& category() noexcept {
+        return LandPolicyErrorCategory::getInstance();
+    }
 };
 
 } // namespace land::infra

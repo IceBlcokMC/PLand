@@ -142,11 +142,3 @@ std::string LandPolicyErrorCategory::message(int value, std::any const& ctx, std
 }
 
 } // namespace land
-
-namespace land::infra {
-
-IErrorCategory const& ErrorCodeTraits<LandPolicyErrorCode>::category() noexcept {
-    return LandPolicyErrorCategory::getInstance();
-}
-
-} // namespace land::infra

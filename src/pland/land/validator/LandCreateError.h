@@ -59,11 +59,12 @@ class LandCreateErrorCategory final : public infra::IErrorCategory {
 public:
     inline static constexpr std::string_view kCategoryName = "Validator";
 
-    static LandCreateErrorCategory const& getInstance() noexcept;
+    LDNDAPI static LandCreateErrorCategory const& getInstance() noexcept;
 
-    [[nodiscard]] std::string_view name() const noexcept override;
+    [[nodiscard]] LDAPI std::string_view name() const noexcept override;
 
-    [[nodiscard]] std::string message(int value, std::any const& ctx, std::string_view locale) const noexcept override;
+    [[nodiscard]] LDAPI std::string
+                        message(int value, std::any const& ctx, std::string_view locale) const noexcept override;
 };
 
 } // namespace land
@@ -72,7 +73,9 @@ namespace land::infra {
 
 template <>
 struct ErrorCodeTraits<LandCreateErrorCode> {
-    static IErrorCategory const& category() noexcept;
+    [[nodiscard]] inline static IErrorCategory const& category() noexcept {
+        return LandCreateErrorCategory::getInstance();
+    }
 };
 
 } // namespace land::infra

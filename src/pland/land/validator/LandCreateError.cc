@@ -94,11 +94,3 @@ std::string LandCreateErrorCategory::message(int value, std::any const& ctx, std
 }
 
 } // namespace land
-
-namespace land::infra {
-
-IErrorCategory const& ErrorCodeTraits<LandCreateErrorCode>::category() noexcept {
-    return LandCreateErrorCategory::getInstance();
-}
-
-} // namespace land::infra

@@ -1,4 +1,5 @@
 #pragma once
+#include "pland/Global.h"
 #include "pland/infra/error/ErrorCode.h"
 #include "pland/infra/error/IErrorCategory.h"
 
@@ -30,11 +31,12 @@ class LandServiceErrorCategory final : public infra::IErrorCategory {
 public:
     inline static constexpr std::string_view kCategoryName = "Service";
 
-    static LandServiceErrorCategory const& getInstance() noexcept;
+    LDNDAPI static LandServiceErrorCategory const& getInstance() noexcept;
 
-    [[nodiscard]] std::string_view name() const noexcept override;
+    [[nodiscard]] LDAPI std::string_view name() const noexcept override;
 
-    [[nodiscard]] std::string message(int value, std::any const& ctx, std::string_view locale) const noexcept override;
+    [[nodiscard]] LDAPI std::string
+                        message(int value, std::any const& ctx, std::string_view locale) const noexcept override;
 };
 
 } // namespace land::service
@@ -43,7 +45,9 @@ namespace land::infra {
 
 template <>
 struct ErrorCodeTraits<service::LandServiceErrorCode> {
-    static IErrorCategory const& category() noexcept;
+    [[nodiscard]] inline static IErrorCategory const& category() noexcept {
+        return service::LandServiceErrorCategory::getInstance();
+    }
 };
 
 } // namespace land::infra
