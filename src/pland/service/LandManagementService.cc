@@ -121,7 +121,7 @@ ll::Expected<> LandManagementService::ensureIsOperator(Player& actor) const {
 }
 
 ll::Expected<> LandManagementService::setLandOwnerless(Player& player, std::shared_ptr<Land> const& land) {
-    auto settlement = LandPolicy::validateSetOwnerless(player, land, impl->mRegistry, impl->mPriceService);
+    auto settlement = LandPolicy::validateSetOwnerless(impl->mRegistry, impl->mPriceService, player, land);
     if (!settlement) {
         return ll::forwardError(settlement.error());
     }
@@ -147,7 +147,7 @@ ll::Expected<> LandManagementService::setLandOwnerless(Player& player, std::shar
 }
 
 ll::Expected<> LandManagementService::requestCreateOrdinaryLand(Player& player, bool is3D) const {
-    if (auto expected = LandPolicy::validateCreateOrdinary(player, is3D, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateCreateOrdinary(impl->mRegistry, player, is3D); !expected) {
         return expected;
     }
 
@@ -165,7 +165,7 @@ ll::Expected<> LandManagementService::requestCreateSubLand(Player& player) {
     return requestCreateSubLand(player, land);
 }
 ll::Expected<> LandManagementService::requestCreateSubLand(Player& player, std::shared_ptr<Land> const& land) const {
-    if (auto expected = LandPolicy::validateCreateSub(player, land, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateCreateSub(impl->mRegistry, player, land); !expected) {
         return expected;
     }
 
@@ -222,7 +222,7 @@ ll::Expected<> LandManagementService::handleChangeRange(
 
     auto range = selector->newLandAABB();
     assert(range.has_value());
-    if (auto expected = LandPolicy::validateResize(player, land, *range, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateResize(impl->mRegistry, player, land, *range); !expected) {
         return expected;
     }
 
@@ -248,12 +248,12 @@ ll::Expected<> LandManagementService::handleChangeRange(
 }
 
 
-ll::Expected<> LandManagementService::ensurePlayerLandCountLimit(mce::UUID const& uuid, std::string_view locale) const {
-    return LandCreateValidator::ensurePlayerLandCountNotExceeded(impl->mRegistry, uuid, locale);
+ll::Expected<> LandManagementService::ensurePlayerLandCountLimit(mce::UUID const& uuid) const {
+    return LandPolicy::validatePlayerLandCount(impl->mRegistry, uuid);
 }
 ll::Expected<>
 LandManagementService::setLandTeleportPos(Player& player, std::shared_ptr<Land> const& land, Vec3 point) {
-    if (auto expected = LandPolicy::validateSetTeleportPos(player, land, point, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateSetTeleportPos(impl->mRegistry, player, land, point); !expected) {
         return expected;
     }
     if (!land->setTeleportPos(LandPos::make(point))) {
@@ -262,7 +262,7 @@ LandManagementService::setLandTeleportPos(Player& player, std::shared_ptr<Land> 
     return {};
 }
 ll::Expected<> LandManagementService::deleteLand(Player& player, std::shared_ptr<Land> ptr, DeletePolicy policy) {
-    auto settlement = LandPolicy::validateDelete(player, ptr, policy, impl->mRegistry, impl->mPriceService);
+    auto settlement = LandPolicy::validateDelete(impl->mRegistry, impl->mPriceService, player, ptr, policy);
     if (!settlement) {
         return ll::forwardError(settlement.error());
     }
@@ -282,7 +282,7 @@ ll::Expected<> LandManagementService::deleteLand(Player& player, std::shared_ptr
     return {};
 }
 ll::Expected<> LandManagementService::setLandName(Player& player, std::shared_ptr<Land> const& land, std::string name) {
-    if (auto expected = LandPolicy::validateSetName(player, land, name, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateSetName(impl->mRegistry, player, land, name); !expected) {
         return expected;
     }
 
@@ -303,7 +303,7 @@ ll::Expected<> LandManagementService::setLandPermTable(
     std::shared_ptr<Land> const& land,
     LandPermTable const&         permTable
 ) {
-    if (auto expected = LandPolicy::validateSetPermTable(player, land, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateSetPermTable(impl->mRegistry, player, land); !expected) {
         return expected;
     }
 
@@ -317,7 +317,7 @@ ll::Expected<> LandManagementService::transferLand(Player& player, std::shared_p
 
 ll::Expected<>
 LandManagementService::transferLand(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
-    if (auto expected = LandPolicy::validateTransfer(player, land, target, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateTransfer(impl->mRegistry, player, land, target); !expected) {
         return expected;
     }
 
@@ -334,7 +334,7 @@ LandManagementService::transferLand(Player& player, std::shared_ptr<Land> const&
 }
 
 ll::Expected<> LandManagementService::requestChangeRange(Player& player, std::shared_ptr<Land> const& land) {
-    if (auto expected = LandPolicy::validateResize(player, land, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateResize(impl->mRegistry, player, land); !expected) {
         return expected;
     }
 
@@ -356,7 +356,7 @@ ll::Expected<> LandManagementService::requestChangeRange(Player& player, std::sh
 
 ll::Expected<>
 LandManagementService::addMember(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
-    if (auto expected = LandPolicy::validateAddMember(player, land, target, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateAddMember(impl->mRegistry, player, land, target); !expected) {
         return expected;
     }
 
@@ -375,7 +375,7 @@ LandManagementService::addMember(Player& player, std::shared_ptr<Land> const& la
 
 ll::Expected<>
 LandManagementService::removeMember(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
-    if (auto expected = LandPolicy::validateRemoveMember(player, land, target, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateRemoveMember(impl->mRegistry, player, land, target); !expected) {
         return expected;
     }
 
@@ -425,7 +425,7 @@ ll::Expected<std::shared_ptr<Land>> LandManagementService::_payMoneyAndCreateOrd
 
 ll::Expected<> LandManagementService::_addOrdinaryLand(Player& player, std::shared_ptr<Land> ptr) {
     assert(ptr != nullptr);
-    if (auto res = LandPolicy::validateCreateOrdinary(player, ptr, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateCreateOrdinary(impl->mRegistry, player, ptr); !res) {
         return res;
     }
     return impl->mRegistry.addOrdinaryLand(ptr);
@@ -462,7 +462,7 @@ ll::Expected<> LandManagementService::_ensureAndAttachSubLand(
     std::shared_ptr<Land> parent,
     std::shared_ptr<Land> sub
 ) {
-    auto expected = LandPolicy::validateCreateSub(player, parent, sub->getAABB(), impl->mRegistry);
+    auto expected = LandPolicy::validateCreateSub(impl->mRegistry, player, parent, sub->getAABB());
     if (expected) {
         // 验证通过，进行附加操作
         expected = LandHierarchy::attachSubLand(impl->mRegistry, parent, sub);

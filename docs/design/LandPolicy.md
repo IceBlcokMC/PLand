@@ -12,7 +12,7 @@
 
 - 无状态：所有方法为静态方法，不持有注册表、配置、价格服务或领地实例。
 - 运行时数据全部由调用方传入：玩家、领地、范围、目标 UUID、注册表、层级服务、价格服务。
-- 统一返回 `ll::Expected<>` 或 `ll::Expected<T>`。自身检查失败返回 `LandPolicyError`，文案按调用方语言生成；委托校验器的错误直接转发。
+- 统一返回 `ll::Expected<>` 或 `ll::Expected<T>`。自身检查失败返回 `LandPolicyError`，委托校验器失败返回 `LandCreateError`，文案按调用方语言生成。
 - 只判断和计算检查结果，不修改领地、不发布事件、不做经济扣款、不启动选区或界面。
 - 调用方负责执行副作用（经济结算、持久化、事件发布、选区流程）。
 
@@ -24,6 +24,8 @@
 | `LandRefundSettlement` | `pland/land/LandRefundSettlement.h` | 退款结算：`recipient` 收款玩家、`amount` 金额（0 表示无需退款） |
 | `LandPolicyErrorCode` | `pland/land/policy/LandPolicyError.h` | 策略检查失败原因枚举 |
 | `LandPolicyError` | `pland/land/policy/LandPolicyError.h` | 携带错误码的策略检查错误，按语言生成文案 |
+| `LandCreateErrorCode` | `pland/land/validator/LandCreateError.h` | 创建校验失败原因枚举 |
+| `LandCreateError` | `pland/land/validator/LandCreateError.h` | 携带错误码与数据的创建校验错误，按语言生成文案 |
 
 ## 接口分组
 
@@ -39,6 +41,7 @@
 
 | 方法 | 检查内容 |
 | --- | --- |
+| `validatePlayerLandCount` | 玩家领地数量未超过上限（管理员豁免） |
 | `validateCreateOrdinary` | 维度允许购买、2D/3D 购买模式启用、玩家领地数量上限；完整版本追加范围合法性、禁止区、冲突、仅租赁区 |
 | `validateCreateSub` | 父领地管理权限、子领地功能开关、父领地维度与购买模式、父领地非租赁、无主父领地仅管理员可创建、嵌套与数量限制；完整版本追加范围合法性与子领地位置校验 |
 | `validateResize` | 管理权限、普通领地、非租赁；完整版本追加新范围合法性、禁止区、冲突、仅租赁区 |
@@ -77,7 +80,7 @@
 | 方法 | 检查内容 |
 | --- | --- |
 | `validateBoughtLand` | 领地存在且为买断制领地；租赁领地不得参与层级关系 |
-| `validateSubLandRelation` | 父子领地均为买断制、子领地为 3D 普通领地、父子同维度、范围合法、子领地位置与间距合法 |
+| `validateSubLandRelation` | 父子领地均为买断制、子领地为 3D 普通领地、父子同维度 |
 
 ## 归属类型说明
 

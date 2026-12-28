@@ -5,145 +5,99 @@
 #include "pland/land/Land.h"
 #include "pland/land/LandHierarchy.h"
 #include "pland/land/repo/LandRegistry.h"
+#include "pland/land/validator/LandCreateError.h"
 
 #include "ll/api/Expected.h"
 #include "ll/api/service/Bedrock.h"
 
-#include "mc/world/actor/player/Player.h"
 #include "mc/world/level/Level.h"
 #include "mc/world/level/dimension/Dimension.h"
 #include "mc/world/level/dimension/DimensionHeightRange.h"
 
 #include <memory>
 
-using ll::operator""_trl;
-
 namespace land {
 
+namespace {
 
-ll::Expected<>
-LandCreateValidator::validateCreateOrdinaryLand(LandRegistry& registry, Player& player, std::shared_ptr<Land> land) {
-    auto locale = player.getLocaleCode();
-    if (auto res = ensurePlayerLandCountNotExceeded(registry, player.getUuid(), locale); !res) {
-        return res;
-    }
-    if (auto res = ensureLandRangeIsLegal(land->getAABB(), land->getDimensionId(), land->is3D(), locale); !res) {
-        return res;
-    }
-    if (auto res = ensureLandNotInForbiddenRange(land->getAABB(), land->getDimensionId(), locale); !res) {
-        return res;
-    }
-    if (auto res = ensureNoLandRangeConflict(registry, land, std::nullopt, locale); !res) {
-        return res;
-    }
-    if (!land->isLeased()) { // 非租赁领地，确保领地范围不在仅租赁范围内
-        if (auto res = ensureLandNotInLeaseOnlyRange(land->getAABB(), land->getDimensionId(), locale); !res) {
-            return res;
-        }
-    }
-    return {};
+ll::Expected<> validateCreateLandRange(LandRegistry& registry, std::shared_ptr<Land> const& land, bool checkLeaseOnly) {
+    return LandCreateValidator::ensureLandRangeLegal(land->getAABB(), land->getDimensionId(), land->is3D())
+        .and_then([&]() {
+            return LandCreateValidator::ensureLandNotInForbiddenRange(land->getAABB(), land->getDimensionId());
+        })
+        .and_then([&]() { return LandCreateValidator::ensureLandRangeNoConflict(registry, land, std::nullopt); })
+        .and_then([&]() -> ll::Expected<> {
+            if (checkLeaseOnly && !land->isLeased()) {
+                return LandCreateValidator::ensureLandNotInLeaseOnlyRange(land->getAABB(), land->getDimensionId());
+            }
+            return {};
+        });
 }
 
-ll::Expected<> LandCreateValidator::validateChangeLandRange(
-    LandRegistry&         registry,
-    std::shared_ptr<Land> land,
-    LandAABB              newRange,
-    std::string_view      locale
+} // namespace
+
+ll::Expected<> LandCreateValidator::validateCreateOrdinary(LandRegistry& registry, std::shared_ptr<Land> const& land) {
+    return validateCreateLandRange(registry, land, true);
+}
+
+ll::Expected<> LandCreateValidator::validateCreateLeased(LandRegistry& registry, std::shared_ptr<Land> const& land) {
+    return validateCreateLandRange(registry, land, false);
+}
+
+ll::Expected<> LandCreateValidator::validateChangeRange(
+    LandRegistry&                registry,
+    std::shared_ptr<Land> const& land,
+    LandAABB const&              newRange
 ) {
-    if (auto res = ensureLandRangeIsLegal(newRange, land->getDimensionId(), land->is3D(), locale); !res) {
-        return res;
-    }
-    if (auto res = ensureLandNotInForbiddenRange(newRange, land->getDimensionId(), locale); !res) {
-        return res;
-    }
-    if (auto res = ensureNoLandRangeConflict(registry, land, newRange, locale); !res) {
-        return res;
-    }
-    if (!land->isLeased()) { // 非租赁领地，确保新范围不在仅租赁范围内
-        if (auto res = ensureLandNotInLeaseOnlyRange(newRange, land->getDimensionId(), locale); !res) {
-            return res;
-        }
-    }
-    return {};
+    return ensureLandRangeLegal(newRange, land->getDimensionId(), land->is3D())
+        .and_then([&]() { return ensureLandNotInForbiddenRange(newRange, land->getDimensionId()); })
+        .and_then([&]() { return ensureLandRangeNoConflict(registry, land, newRange); })
+        .and_then([&]() -> ll::Expected<> {
+            // 非租赁领地，确保新范围不在仅租赁范围内
+            if (!land->isLeased()) {
+                return ensureLandNotInLeaseOnlyRange(newRange, land->getDimensionId());
+            }
+            return {};
+        });
 }
 
-ll::Expected<> LandCreateValidator::validateCreateSubLand(
-    Player&               player,
-    std::shared_ptr<Land> land,
-    LandAABB const&       subRange,
-    LandRegistry&         registry
+ll::Expected<> LandCreateValidator::validateCreateSub(
+    LandRegistry&                registry,
+    std::shared_ptr<Land> const& parent,
+    LandAABB const&              subRange
 ) {
-    auto locale = player.getLocaleCode();
-    if (auto res = ensurePlayerLandCountNotExceeded(registry, player.getUuid(), locale); !res) {
-        return res;
-    }
-    if (auto res = ensureLandRangeIsLegal(subRange, land->getDimensionId(), true, locale); !res) {
-        return res;
-    }
-    if (auto res = ensureSubLandPositionIsLegal(registry, land, subRange, locale); !res) {
-        return res;
-    }
-    return {};
+    return ensureLandRangeLegal(subRange, parent->getDimensionId(), true).and_then([&]() {
+        return ensureSubLandPositionLegal(registry, parent, subRange);
+    });
 }
 
-
-ll::Expected<> LandCreateValidator::ensurePlayerLandCountNotExceeded(
-    LandRegistry&    registry,
-    mce::UUID const& uuids,
-    std::string_view locale
-) {
-    auto count = static_cast<int>(registry.getLands(uuids).size());
-
-    auto const& conf = ConfigProvider::getConstraintsConfig();
-
-    if (!registry.isOperator(uuids) && count >= conf.maxLandsPerPlayer) {
-        return ll::makeStringError(
-            "领地数量超过上限, 当前领地数量: {0}, 最大领地数量: {1}"_trl(locale, count, conf.maxLandsPerPlayer)
-        );
-    }
-    return {};
-}
-
-ll::Expected<>
-LandCreateValidator::ensureLandNotInForbiddenRange(LandAABB const& range, LandDimid dimid, std::string_view locale) {
+ll::Expected<> LandCreateValidator::ensureLandNotInForbiddenRange(LandAABB const& range, LandDimid dimid) {
     auto const& conf = ConfigProvider::getConstraintsConfig();
     for (auto const& forbiddenRange : conf.forbiddenRanges) {
         if (forbiddenRange.dimensionId == dimid && LandAABB::isCollision(forbiddenRange.aabb, range)) {
-            return ll::makeStringError(
-                "领地范围在禁止区域内，当前范围: {0}, 禁止区域: {1}"_trl(
-                    locale,
-                    range.toString(),
-                    forbiddenRange.aabb.toString()
-                )
+            return ll::makeError<LandCreateError>(
+                LandCreateErrorCode::LandInForbiddenRange,
+                LandCreateError::RangePair{range, forbiddenRange.aabb}
             );
         }
     }
     return {};
 }
 
-ll::Expected<>
-LandCreateValidator::ensureLandNotInLeaseOnlyRange(LandAABB const& range, LandDimid dimid, std::string_view locale) {
+ll::Expected<> LandCreateValidator::ensureLandNotInLeaseOnlyRange(LandAABB const& range, LandDimid dimid) {
     auto const& conf = ConfigProvider::getConstraintsConfig();
     for (auto const& leaseOnlyRange : conf.leaseOnlyRanges) {
         if (leaseOnlyRange.dimensionId == dimid && LandAABB::isCollision(leaseOnlyRange.aabb, range)) {
-            return ll::makeStringError(
-                "领地范围在仅租赁区域内，当前范围: {0}, 租赁区域: {1}"_trl(
-                    locale,
-                    range.toString(),
-                    leaseOnlyRange.aabb.toString()
-                )
+            return ll::makeError<LandCreateError>(
+                LandCreateErrorCode::LandInLeaseOnlyRange,
+                LandCreateError::RangePair{range, leaseOnlyRange.aabb}
             );
         }
     }
     return {};
 }
 
-ll::Expected<> LandCreateValidator::ensureLandRangeIsLegal(
-    LandAABB const&  range,
-    LandDimid        dimid,
-    bool             is3D,
-    std::string_view locale
-) {
+ll::Expected<> LandCreateValidator::ensureLandRangeLegal(LandAABB const& range, LandDimid dimid, bool is3D) {
     auto const& conf = ConfigProvider::getConstraintsConfig().size;
 
     auto const length = range.getBlockCountX();
@@ -152,38 +106,41 @@ ll::Expected<> LandCreateValidator::ensureLandRangeIsLegal(
 
     auto dimension = ll::service::getLevel()->getDimension(dimid).lock();
     if (!dimension) {
-        return ll::makeStringError("Failed to get dimension");
+        return ll::makeError<LandCreateError>(LandCreateErrorCode::DimensionUnavailable);
     }
 
     if (length < conf.minSideLength || width < conf.minSideLength) {
-        return ll::makeStringError("领地范围过小，最小范围: {0}"_trl(locale, conf.minSideLength));
+        return ll::makeError<LandCreateError>(
+            LandCreateErrorCode::LandRangeTooSmall,
+            LandCreateError::RangeLimit{conf.minSideLength}
+        );
     }
     if (length > conf.maxSideLength || width > conf.maxSideLength) {
-        return ll::makeStringError("领地范围过大，最大范围: {0}"_trl(locale, conf.maxSideLength));
+        return ll::makeError<LandCreateError>(
+            LandCreateErrorCode::LandRangeTooLarge,
+            LandCreateError::RangeLimit{conf.maxSideLength}
+        );
     }
 
     if (is3D) {
         auto& dimHeightRange = dimension->mHeightRange;
         if (range.min.y < dimHeightRange->mMin) {
-            return ll::makeStringError(
-                "领地过高(维度高度)，当前高度: {0}, 最大高度: {1}(min/max)"_trl(
-                    locale,
-                    range.min.y,
-                    dimHeightRange->mMin
-                )
+            return ll::makeError<LandCreateError>(
+                LandCreateErrorCode::LandHeightOutOfDimensionRange,
+                LandCreateError::HeightPair{range.min.y, dimHeightRange->mMin}
             );
         }
         if (range.max.y > dimHeightRange->mMax) {
-            return ll::makeStringError(
-                "领地过高(维度高度)，当前高度: {0}, 最大高度: {1}(min/max)"_trl(
-                    locale,
-                    range.max.y,
-                    dimHeightRange->mMax
-                )
+            return ll::makeError<LandCreateError>(
+                LandCreateErrorCode::LandHeightOutOfDimensionRange,
+                LandCreateError::HeightPair{range.max.y, dimHeightRange->mMax}
             );
         }
         if (height < conf.minHeight) {
-            return ll::makeStringError("领地高度过低 {0}<{1}"_trl(locale, height, conf.minHeight));
+            return ll::makeError<LandCreateError>(
+                LandCreateErrorCode::LandHeightTooSmall,
+                LandCreateError::HeightPair{height, conf.minHeight}
+            );
         }
     }
 
@@ -191,11 +148,10 @@ ll::Expected<> LandCreateValidator::ensureLandRangeIsLegal(
 }
 
 
-ll::Expected<> LandCreateValidator::ensureNoLandRangeConflict(
+ll::Expected<> LandCreateValidator::ensureLandRangeNoConflict(
     LandRegistry&                registry,
     std::shared_ptr<Land> const& land,
-    std::optional<LandAABB>      newRange,
-    std::string_view             locale
+    std::optional<LandAABB>      newRange
 ) {
     auto& aabb = newRange ? *newRange : land->getAABB();
 
@@ -213,39 +169,35 @@ ll::Expected<> LandCreateValidator::ensureNoLandRangeConflict(
         }
 
         if (LandAABB::isCollision(ld->getAABB(), aabb)) {
-            return ll::makeStringError(
-                "当前领地范围与领地 {0}({1}) 重叠，请调整领地范围!"_trl(locale, ld->getName(), ld->getId())
+            return ll::makeError<LandCreateError>(
+                LandCreateErrorCode::LandRangeConflict,
+                LandCreateError::LandRef{ld->getName(), ld->getId()}
             );
         }
         if (!LandAABB::isComplisWithMinSpacing(ld->getAABB(), aabb, conf.minDistance)) {
             int actualDist = LandAABB::getMinSpacing(ld->getAABB(), aabb, conf.includeY);
-            return ll::makeStringError(
-                "当前领地范围与领地 {0}({1}) 间距过小，请调整领地范围\n当前间距: {2}, 最小间距: {3}"_trl(
-                    locale,
-                    ld->getName(),
-                    ld->getId(),
+            return ll::makeError<LandCreateError>(
+                LandCreateErrorCode::LandSpacingTooSmall,
+                LandCreateError::LandSpacing{
+                    {ld->getName(), ld->getId()},
                     actualDist,
                     conf.minDistance
-                )
+            }
             );
         }
     }
     return {};
 }
 
-ll::Expected<> LandCreateValidator::ensureSubLandPositionIsLegal(
+ll::Expected<> LandCreateValidator::ensureSubLandPositionLegal(
     LandRegistry&                registry,
-    std::shared_ptr<Land> const& land,
-    LandAABB const&              subRange,
-    std::string_view             locale
+    std::shared_ptr<Land> const& parent,
+    LandAABB const&              subRange
 ) {
-    if (!LandAABB::isContain(land->getAABB(), subRange)) {
-        return ll::makeStringError(
-            "子领地范围不在父领地范围内，当前范围: {0}, 父领地范围: {1}"_trl(
-                locale,
-                subRange.toString(),
-                land->getAABB().toString()
-            )
+    if (!LandAABB::isContain(parent->getAABB(), subRange)) {
+        return ll::makeError<LandCreateError>(
+            LandCreateErrorCode::SubLandNotInParent,
+            LandCreateError::RangePair{subRange, parent->getAABB()}
         );
     }
 
@@ -254,35 +206,35 @@ ll::Expected<> LandCreateValidator::ensureSubLandPositionIsLegal(
     auto const minSpacing = conf.minSpacing;
     bool const includeY   = conf.minSpacingIncludeY;
 
-    auto family  = LandHierarchy::getFamilyTree(registry, land);
-    auto parents = LandHierarchy::getSelfAndAncestors(registry, land);
+    auto family  = LandHierarchy::getFamilyTree(registry, parent);
+    auto parents = LandHierarchy::getSelfAndAncestors(registry, parent);
 
     // 子领地不能与家族内其他领地冲突
     for (auto& member : family) {
-        if (member == land) {
-            continue; // 排除自身(因为 sub 是 land 的子领地，所以 land 必然与 sub 冲突)
+        if (member == parent) {
+            continue; // 排除自身(因为 sub 是 parent 的子领地，所以 parent 必然与 sub 冲突)
         }
         if (parents.contains(member)) {
-            continue; // 排除父领地(因为 sub 是 land 的子领地，那么必然与整个家族内的父领地冲突)
+            continue; // 排除父领地(因为 sub 是 parent 的子领地，那么必然与整个家族内的父领地冲突)
         }
 
         auto& memberAABB = member->getAABB();
 
         if (LandAABB::isCollision(memberAABB, subRange)) {
-            return ll::makeStringError(
-                "当前领地范围与领地 {0}({1}) 重叠，请调整领地范围!"_trl(locale, member->getName(), member->getId())
+            return ll::makeError<LandCreateError>(
+                LandCreateErrorCode::LandRangeConflict,
+                LandCreateError::LandRef{member->getName(), member->getId()}
             );
         }
         if (!LandAABB::isComplisWithMinSpacing(memberAABB, subRange, minSpacing, includeY)) {
             int actualDist = LandAABB::getMinSpacing(memberAABB, subRange, includeY);
-            return ll::makeStringError(
-                "当前领地范围与领地 {0}({1}) 间距过小，请调整领地范围\n当前间距: {2}, 最小间距: {3}"_trl(
-                    locale,
-                    member->getName(),
-                    member->getId(),
+            return ll::makeError<LandCreateError>(
+                LandCreateErrorCode::LandSpacingTooSmall,
+                LandCreateError::LandSpacing{
+                    {member->getName(), member->getId()},
                     actualDist,
                     minSpacing
-                )
+            }
             );
         }
     }

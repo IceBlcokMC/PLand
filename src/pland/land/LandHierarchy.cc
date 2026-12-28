@@ -14,7 +14,7 @@ ll::Expected<> LandHierarchy::attachSubLand(
     std::shared_ptr<Land> const& parent,
     std::shared_ptr<Land> const& sub
 ) {
-    if (auto expected = LandPolicy::validateSubLandRelation(parent, sub, registry); !expected) {
+    if (auto expected = LandPolicy::validateSubLandRelation(parent, sub); !expected) {
         return expected;
     }
     auto result = registry.executeTransaction({parent, sub}, [&](TransactionContext& ctx) -> bool {

@@ -194,19 +194,19 @@ bool LandService::canManageLand(mce::UUID const& uuid, std::shared_ptr<Land> con
 }
 
 bool LandService::canCreateLand(Player& player, bool is3D) const {
-    return LandPolicy::validateCreateOrdinary(player, is3D, impl->mRegistry).has_value();
+    return LandPolicy::validateCreateOrdinary(impl->mRegistry, player, is3D).has_value();
 }
 
 bool LandService::canCreateSubLand(Player& player, std::shared_ptr<Land> const& parent) const {
-    return parent && LandPolicy::validateCreateSub(player, parent, impl->mRegistry).has_value();
+    return parent && LandPolicy::validateCreateSub(impl->mRegistry, player, parent).has_value();
 }
 
 bool LandService::canResizeLand(Player& player, std::shared_ptr<Land> const& land) const {
-    return LandPolicy::validateResize(player, land, impl->mRegistry).has_value();
+    return LandPolicy::validateResize(impl->mRegistry, player, land).has_value();
 }
 
 bool LandService::canDeleteLand(Player& player, std::shared_ptr<Land> const& land, LandRemovalPolicy policy) const {
-    return LandPolicy::validateDelete(player, land, policy, impl->mRegistry, impl->mPrice).has_value();
+    return LandPolicy::validateDelete(impl->mRegistry, impl->mPrice, player, land, policy).has_value();
 }
 
 ll::Expected<LandRefundSettlement>
@@ -214,7 +214,7 @@ LandService::getRefundSettlement(std::shared_ptr<Land> const& land, bool recursi
     if (!land) {
         return ll::makeStringError("操作失败，领地不存在"_tr());
     }
-    return LandPolicy::validateRefund(land, recursive, impl->mPrice);
+    return LandPolicy::validateRefund(impl->mPrice, land, recursive);
 }
 
 ll::Expected<LandResizeSettlement>
@@ -232,7 +232,7 @@ ll::Expected<std::shared_ptr<Land>> LandService::createOrdinaryLand(Player& play
     range.canonicalize();
 
     auto land = Land::make(range, dimid, is3D, player.getUuid());
-    if (auto res = LandPolicy::validateCreateOrdinary(player, land, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateCreateOrdinary(impl->mRegistry, player, land); !res) {
         return ll::forwardError(res.error());
     }
 
@@ -272,7 +272,7 @@ LandService::createSubLand(Player& player, std::shared_ptr<Land> const& parent, 
     auto localeCode = player.getLocaleCode();
     range.canonicalize();
 
-    if (auto res = LandPolicy::validateCreateSub(player, parent, range, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateCreateSub(impl->mRegistry, player, parent, range); !res) {
         return ll::forwardError(res.error());
     }
 
@@ -311,7 +311,7 @@ LandService::createSubLand(Player& player, std::shared_ptr<Land> const& parent, 
 ll::Expected<> LandService::resizeLand(Player& player, std::shared_ptr<Land> const& land, LandAABB newRange) {
     auto localeCode = player.getLocaleCode();
     newRange.canonicalize();
-    if (auto res = LandPolicy::validateResize(player, land, newRange, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateResize(impl->mRegistry, player, land, newRange); !res) {
         return res;
     }
 
@@ -345,7 +345,7 @@ ll::Expected<> LandService::resizeLand(Player& player, std::shared_ptr<Land> con
 }
 
 ll::Expected<> LandService::deleteLand(Player& player, std::shared_ptr<Land> land, LandRemovalPolicy policy) {
-    auto settlement = LandPolicy::validateDelete(player, land, policy, impl->mRegistry, impl->mPrice);
+    auto settlement = LandPolicy::validateDelete(impl->mRegistry, impl->mPrice, player, land, policy);
     if (!settlement) {
         return ll::forwardError(settlement.error());
     }
@@ -377,7 +377,7 @@ ll::Expected<> LandService::deleteLand(Player& player, std::shared_ptr<Land> lan
 
 ll::Expected<> LandService::setLandName(Player& player, std::shared_ptr<Land> const& land, std::string name) {
     auto localeCode = player.getLocaleCode();
-    if (auto res = LandPolicy::validateSetName(player, land, name, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateSetName(impl->mRegistry, player, land, name); !res) {
         return res;
     }
 
@@ -394,7 +394,7 @@ ll::Expected<> LandService::setLandName(Player& player, std::shared_ptr<Land> co
 
 ll::Expected<>
 LandService::setLandPermTable(Player& player, std::shared_ptr<Land> const& land, LandPermTable const& permTable) {
-    if (auto res = LandPolicy::validateSetPermTable(player, land, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateSetPermTable(impl->mRegistry, player, land); !res) {
         return res;
     }
     land->setPermTable(permTable);
@@ -402,7 +402,7 @@ LandService::setLandPermTable(Player& player, std::shared_ptr<Land> const& land,
 }
 
 ll::Expected<> LandService::setLandTeleportPos(Player& player, std::shared_ptr<Land> const& land, Vec3 point) {
-    if (auto res = LandPolicy::validateSetTeleportPos(player, land, point, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateSetTeleportPos(impl->mRegistry, player, land, point); !res) {
         return res;
     }
     if (!land->setTeleportPos(LandPos::make(point))) {
@@ -412,7 +412,7 @@ ll::Expected<> LandService::setLandTeleportPos(Player& player, std::shared_ptr<L
 }
 
 ll::Expected<> LandService::setLandOwnerless(Player& player, std::shared_ptr<Land> const& land) {
-    auto settlement = LandPolicy::validateSetOwnerless(player, land, impl->mRegistry, impl->mPrice);
+    auto settlement = LandPolicy::validateSetOwnerless(impl->mRegistry, impl->mPrice, player, land);
     if (!settlement) {
         return ll::forwardError(settlement.error());
     }
@@ -445,7 +445,7 @@ ll::Expected<> LandService::transferLand(Player& player, std::shared_ptr<Land> c
 
 ll::Expected<> LandService::transferLand(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
     auto localeCode = player.getLocaleCode();
-    if (auto res = LandPolicy::validateTransfer(player, land, target, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateTransfer(impl->mRegistry, player, land, target); !res) {
         return res;
     }
 
@@ -462,7 +462,7 @@ ll::Expected<> LandService::transferLand(Player& player, std::shared_ptr<Land> c
 
 ll::Expected<> LandService::addMember(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
     auto localeCode = player.getLocaleCode();
-    if (auto res = LandPolicy::validateAddMember(player, land, target, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateAddMember(impl->mRegistry, player, land, target); !res) {
         return res;
     }
 
@@ -481,7 +481,7 @@ ll::Expected<> LandService::addMember(Player& player, std::shared_ptr<Land> cons
 
 ll::Expected<> LandService::removeMember(Player& player, std::shared_ptr<Land> const& land, mce::UUID const& target) {
     auto localeCode = player.getLocaleCode();
-    if (auto res = LandPolicy::validateRemoveMember(player, land, target, impl->mRegistry); !res) {
+    if (auto res = LandPolicy::validateRemoveMember(impl->mRegistry, player, land, target); !res) {
         return res;
     }
 

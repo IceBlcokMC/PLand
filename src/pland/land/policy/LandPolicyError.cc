@@ -21,6 +21,11 @@ std::string LandPolicyError::message(std::string_view locale) const noexcept {
             return "你所在的维度无法购买领地"_trl(locale);
         case LandPolicyErrorCode::LandTypeNotEnabled:
             return "当前领地类型未启用，请联系管理员"_trl(locale);
+        case LandPolicyErrorCode::PlayerLandCountExceeded:
+            if (auto const* p = std::get_if<PlayerLandCount>(&mPayload)) {
+                return "领地数量超过上限, 当前领地数量: {0}, 最大领地数量: {1}"_trl(locale, p->current, p->max);
+            }
+            break;
         case LandPolicyErrorCode::SubLandDisabled:
             return "子领地功能未启用"_trl(locale);
         case LandPolicyErrorCode::LeasedLandCannotCreateSub:

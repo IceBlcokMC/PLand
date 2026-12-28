@@ -467,7 +467,7 @@ LeasingService::leaseLand(Player& player, OrdinaryLandCreateSelector* selector, 
     if (!land) {
         return ll::makeStringError("选区范围无效"_trl(locale));
     }
-    if (auto expected = LandPolicy::validateCreateLeasedLand(player, land, days, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateCreateLeasedLand(impl->mRegistry, player, land, days); !expected) {
         return ll::forwardError(expected.error());
     }
 
@@ -505,7 +505,7 @@ LeasingService::leaseLand(Player& player, OrdinaryLandCreateSelector* selector, 
 }
 
 ll::Expected<> LeasingService::renewLease(Player& player, std::shared_ptr<Land> const& land, int days) {
-    if (auto expected = LandPolicy::validateRenewLease(player, land, days, impl->mRegistry); !expected) {
+    if (auto expected = LandPolicy::validateRenewLease(impl->mRegistry, player, land, days); !expected) {
         return expected;
     }
 

@@ -93,9 +93,8 @@ public:
     /**
      * 确保玩家领地数量不超过上限
      * @param uuid 玩家UUID
-     * @param locale 用于 i18n 错误消息
      */
-    LDNDAPI ll::Expected<> ensurePlayerLandCountLimit(mce::UUID const& uuid, std::string_view locale = {}) const;
+    LDNDAPI ll::Expected<> ensurePlayerLandCountLimit(mce::UUID const& uuid) const;
 
     /**
      * 判定 actor 是否可管理该领地

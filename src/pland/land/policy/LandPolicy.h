@@ -47,95 +47,98 @@ public:
 
     /// 校验操作者是否可以修改领地设置
     LDNDAPI static ll::Expected<>
-    validateOperable(Player& player, std::shared_ptr<Land> const& land, LandRegistry& registry);
+    validateOperable(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land);
+
+    /// 校验玩家领地数量未超限
+    LDNDAPI static ll::Expected<> validatePlayerLandCount(LandRegistry& registry, mce::UUID const& uuid);
 
     /// 校验普通领地创建的前置条件
-    LDNDAPI static ll::Expected<> validateCreateOrdinary(Player& player, bool is3D, LandRegistry& registry);
+    LDNDAPI static ll::Expected<> validateCreateOrdinary(LandRegistry& registry, Player& player, bool is3D);
 
     /// 校验普通领地创建条件，包含范围校验
     LDNDAPI static ll::Expected<>
-    validateCreateOrdinary(Player& player, std::shared_ptr<Land> const& land, LandRegistry& registry);
+    validateCreateOrdinary(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land);
 
     /// 校验子领地创建的前置条件
     LDNDAPI static ll::Expected<>
-    validateCreateSub(Player& player, std::shared_ptr<Land> const& parent, LandRegistry& registry);
+    validateCreateSub(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& parent);
 
     /// 校验子领地创建条件，包含范围校验
     LDNDAPI static ll::Expected<> validateCreateSub(
+        LandRegistry&                registry,
         Player&                      player,
         std::shared_ptr<Land> const& parent,
-        LandAABB const&              range,
-        LandRegistry&                registry
+        LandAABB const&              range
     );
 
     /// 校验领地范围调整的前置条件
     LDNDAPI static ll::Expected<>
-    validateResize(Player& player, std::shared_ptr<Land> const& land, LandRegistry& registry);
+    validateResize(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land);
 
     /// 校验领地范围调整条件，包含新范围校验
     LDNDAPI static ll::Expected<>
-    validateResize(Player& player, std::shared_ptr<Land> const& land, LandAABB const& newRange, LandRegistry& registry);
+    validateResize(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land, LandAABB const& newRange);
 
     /// 校验领地删除条件，返回退款结算
     LDNDAPI static ll::Expected<LandRefundSettlement> validateDelete(
+        LandRegistry&                registry,
+        service::LandPriceService&   price,
         Player&                      player,
         std::shared_ptr<Land> const& land,
-        LandRemovalPolicy            policy,
-        LandRegistry&                registry,
-        service::LandPriceService&   price
+        LandRemovalPolicy            policy
     );
 
     /// 校验转为无主领地条件，返回退款结算
     LDNDAPI static ll::Expected<LandRefundSettlement> validateSetOwnerless(
-        Player&                      player,
-        std::shared_ptr<Land> const& land,
         LandRegistry&                registry,
-        service::LandPriceService&   price
+        service::LandPriceService&   price,
+        Player&                      player,
+        std::shared_ptr<Land> const& land
     );
 
     /// 校验领地转让条件
     LDNDAPI static ll::Expected<> validateTransfer(
+        LandRegistry&                registry,
         Player&                      player,
         std::shared_ptr<Land> const& land,
-        mce::UUID const&             target,
-        LandRegistry&                registry
+        mce::UUID const&             target
     );
 
     /// 校验添加领地成员条件
     LDNDAPI static ll::Expected<> validateAddMember(
+        LandRegistry&                registry,
         Player&                      player,
         std::shared_ptr<Land> const& land,
-        mce::UUID const&             target,
-        LandRegistry&                registry
+        mce::UUID const&             target
     );
 
     /// 校验移除领地成员条件
     LDNDAPI static ll::Expected<> validateRemoveMember(
+        LandRegistry&                registry,
         Player&                      player,
         std::shared_ptr<Land> const& land,
-        mce::UUID const&             target,
-        LandRegistry&                registry
+        mce::UUID const&             target
     );
 
     /// 校验领地名称
     LDNDAPI static ll::Expected<>
-    validateSetName(Player& player, std::shared_ptr<Land> const& land, std::string_view name, LandRegistry& registry);
+    validateSetName(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land, std::string_view name);
 
     /// 校验修改领地权限表条件
     LDNDAPI static ll::Expected<>
-    validateSetPermTable(Player& player, std::shared_ptr<Land> const& land, LandRegistry& registry);
+    validateSetPermTable(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land);
 
     /// 校验设置领地传送点条件
     LDNDAPI static ll::Expected<> validateSetTeleportPos(
+        LandRegistry&                registry,
         Player&                      player,
         std::shared_ptr<Land> const& land,
-        Vec3 const&                  point,
-        LandRegistry&                registry
+        Vec3 const&                  point
     );
 
     /// 校验退款条件并计算退款结算
     LDNDAPI static ll::Expected<LandRefundSettlement>
-    validateRefund(std::shared_ptr<Land> const& land, bool recursive, service::LandPriceService& price);
+    validateRefund(service::LandPriceService& price, std::shared_ptr<Land> const& land, bool recursive);
 
     /// 校验领地处于有效租赁状态
     LDNDAPI static ll::Expected<> validateLeasedLand(std::shared_ptr<Land> const& land);
@@ -148,11 +151,11 @@ public:
 
     /// 校验租赁领地创建条件
     LDNDAPI static ll::Expected<>
-    validateCreateLeasedLand(Player& player, std::shared_ptr<Land> const& land, int days, LandRegistry& registry);
+    validateCreateLeasedLand(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land, int days);
 
     /// 校验租赁续租条件
     LDNDAPI static ll::Expected<>
-    validateRenewLease(Player& player, std::shared_ptr<Land> const& land, int days, LandRegistry& registry);
+    validateRenewLease(LandRegistry& registry, Player& player, std::shared_ptr<Land> const& land, int days);
 
     /// 校验强制冻结条件
     LDNDAPI static ll::Expected<> validateFreezeLease(std::shared_ptr<Land> const& land);
@@ -181,11 +184,8 @@ public:
     LDNDAPI static ll::Expected<> validateBoughtLand(std::shared_ptr<Land> const& land);
 
     /// 校验父子领地关系
-    LDNDAPI static ll::Expected<> validateSubLandRelation(
-        std::shared_ptr<Land> const& parent,
-        std::shared_ptr<Land> const& sub,
-        LandRegistry&                registry
-    );
+    LDNDAPI static ll::Expected<>
+    validateSubLandRelation(std::shared_ptr<Land> const& parent, std::shared_ptr<Land> const& sub);
 };
 
 } // namespace land

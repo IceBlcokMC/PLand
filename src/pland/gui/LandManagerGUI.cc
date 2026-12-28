@@ -136,7 +136,7 @@ void LandManagerGUI::sendMainMenu(Player& player, std::shared_ptr<Land> land) {
 
     // 前置校验已确认表单仅管理员和主人可用，剩余按钮只需要考虑其它状态
     bool const isAdmin     = instance.getLandRegistry().isOperator(player.getUuid());
-    bool const canOperLand = LandPolicy::validateOperable(player, land, instance.getLandRegistry()).has_value();
+    bool const canOperLand = LandPolicy::validateOperable(instance.getLandRegistry(), player, land).has_value();
 
     if (canOperLand) {
         fm.appendButton("编辑权限"_trl(localeCode), "textures/ui/sidebar_icons/promotag", "path", [land](Player& pl) {
@@ -190,22 +190,20 @@ void LandManagerGUI::sendMainMenu(Player& player, std::shared_ptr<Land> land) {
             });
         }
 
-        if (ConfigProvider::getOwnerlessConfig().enabled
-            && LandPolicy::validateSetOwnerless(player, land, instance.getLandRegistry(), locator.getLandPriceService())
-                   .has_value()) {
+        if (LandPolicy::validateSetOwnerless(instance.getLandRegistry(), locator.getLandPriceService(), player, land)
+                .has_value()) {
             fm.appendButton("设为无主领地"_trl(localeCode), "textures/ui/deop.png", "path", [land](Player& pl) {
                 confirmOwnerless(pl, land);
             });
         }
 
-        if (ConfigProvider::isSubLandEnabled()
-            && LandPolicy::validateCreateSub(player, land, instance.getLandRegistry()).has_value()) {
+        if (LandPolicy::validateCreateSub(instance.getLandRegistry(), player, land).has_value()) {
             fm.appendButton("创建子领地"_trl(localeCode), "textures/ui/icon_recipe_nature", "path", [land](Player& pl) {
                 confirmCreateSubLand(pl, land);
             });
         }
 
-        if (LandPolicy::validateResize(player, land, instance.getLandRegistry()).has_value()) {
+        if (LandPolicy::validateResize(instance.getLandRegistry(), player, land).has_value()) {
             fm.appendButton("调整范围"_trl(localeCode), "textures/ui/anvil_icon", "path", [land](Player& pl) {
                 confirmResizeLand(pl, land);
             });

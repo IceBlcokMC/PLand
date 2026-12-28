@@ -650,11 +650,11 @@ ll::Expected<> LandRegistry::addOrdinaryLand(std::shared_ptr<Land> const& land) 
     if (!land->isOrdinaryLand()) {
         return ll::makeStringError("This land is not an ordinary land and cannot be added via addOrdinaryLand");
     }
-    // 注意：validator 调用可能会访问 LandRegistry 的查询接口（如 ensureNoLandRangeConflict），
+    // 注意：validator 调用可能会访问 LandRegistry 的查询接口（如 ensureLandRangeNoConflict），
     // 这些查询接口各自加 shared_lock，与下面的 unique_lock 不会死锁，但存在 TOCTOU 窗口。
-    if (!LandCreateValidator::ensureLandRangeIsLegal(land->getAABB(), land->getDimensionId(), land->is3D())
+    if (!LandCreateValidator::ensureLandRangeLegal(land->getAABB(), land->getDimensionId(), land->is3D())
         || !LandCreateValidator::ensureLandNotInForbiddenRange(land->getAABB(), land->getDimensionId())
-        || !LandCreateValidator::ensureNoLandRangeConflict(*this, land)) {
+        || !LandCreateValidator::ensureLandRangeNoConflict(*this, land)) {
         return ll::makeStringError("The land AABB is illegal or conflicts with existing land");
     }
     std::unique_lock lock(impl->mDataMutex);
