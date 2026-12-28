@@ -338,10 +338,15 @@ ll::Expected<> LandService::buySubLand(
     Player&                      player,
     std::shared_ptr<Land> const& parent,
     std::shared_ptr<Land> const& sub,
-    LandBuySettlement const&     settlement
+    LandBuySettlement const&     settlement,
+    bool                         copyParentPermTable
 ) {
     if (auto res = LandPolicy::validateCreateSub(impl->mRegistry, player.getUuid(), parent, sub); !res) {
         return res;
+    }
+
+    if (copyParentPermTable) {
+        sub->setPermTable(parent->getPermTable());
     }
 
     int64_t actualCost = 0;
@@ -373,7 +378,7 @@ ll::Expected<std::shared_ptr<Land>> LandService::buyOrdinaryLand(Player& player,
 }
 
 ll::Expected<std::shared_ptr<Land>>
-LandService::buySubLand(Player& player, std::shared_ptr<Land> const& parent, LandAABB range) {
+LandService::buySubLand(Player& player, std::shared_ptr<Land> const& parent, LandAABB range, bool copyParentPermTable) {
     if (!parent) {
         return makeLandError(LandServiceErrorCode::LandNotFound);
     }
@@ -383,7 +388,7 @@ LandService::buySubLand(Player& player, std::shared_ptr<Land> const& parent, Lan
     if (!settlement) {
         return ll::forwardError(settlement.error());
     }
-    if (auto res = buySubLand(player, parent, sub, *settlement); !res) {
+    if (auto res = buySubLand(player, parent, sub, *settlement, copyParentPermTable); !res) {
         return ll::forwardError(res.error());
     }
     return sub;

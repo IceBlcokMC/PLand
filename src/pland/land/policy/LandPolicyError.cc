@@ -133,6 +133,8 @@ std::string LandPolicyErrorCategory::message(int value, std::any const& ctx, std
             break;
         case LandPolicyErrorCode::InvalidLandOwner:
             return "领地归属者无效"_trl(locale);
+        case LandPolicyErrorCode::InvalidParentLandOwner:
+            return "父领地归属者无效，无法创建子领地"_trl(locale);
         }
 
         return "未知错误: {}"_trl(locale, value);

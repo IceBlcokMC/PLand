@@ -68,6 +68,7 @@ enum class LandPolicyErrorCode : uint8_t {
     SubLandDimensionMismatch       = 53,
     PlayerLandCountExceeded        = 54,
     InvalidLandOwner               = 55,
+    InvalidParentLandOwner         = 56,
 };
 
 namespace LandPolicyErrorContext {

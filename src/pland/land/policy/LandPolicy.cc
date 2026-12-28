@@ -54,9 +54,20 @@ validateSubCreateConfig(mce::UUID const& playerUuid, std::shared_ptr<Land> const
             if (!parent->isBought()) {
                 return makeLandError(LandPolicyErrorCode::LeasedLandCannotCreateSub);
             }
-            // 无主领地派生子领地仅管理员可操作，仅检查直接父领地，不限制整棵树
-            if (parent->isOwnerless() && !registry.isOperator(playerUuid)) {
-                return makeLandError(LandPolicyErrorCode::OwnerlessSubRequiresAdmin);
+            switch (parent->getOwnershipKind()) {
+            case LandOwnershipKind::Player:
+                if (parent->getOwner() == mce::UUID::EMPTY()) {
+                    return makeLandError(LandPolicyErrorCode::InvalidParentLandOwner);
+                }
+                break;
+            case LandOwnershipKind::Ownerless:
+                // 无主领地派生子领地仅管理员可操作，仅检查直接父领地，不限制整棵树
+                if (!registry.isOperator(playerUuid)) {
+                    return makeLandError(LandPolicyErrorCode::OwnerlessSubRequiresAdmin);
+                }
+                break;
+            default:
+                return makeLandError(LandPolicyErrorCode::InvalidParentLandOwner);
             }
             return {};
         })

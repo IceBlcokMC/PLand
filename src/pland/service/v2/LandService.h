@@ -138,13 +138,16 @@ public:
      *
      * @param player 操作玩家，用于父领地权限校验与购买事件
      * @param settlement 购买结算对象，包含付款玩家与金额
+     * @param copyParentPermTable 是否将父领地权限表快照复制到子领地
      * @note 按 settlement.payerUuid 扣费；校验通过后挂接并发布购买事件，挂接失败会回滚扣费。
+     * @note 权限表为非继承模型：为 true 时仅创建时复制一份快照，之后父子权限表互不影响。
      */
     LDNDAPI ll::Expected<> buySubLand(
         Player&                      player,
         std::shared_ptr<Land> const& parent,
         std::shared_ptr<Land> const& sub,
-        LandBuySettlement const&     settlement
+        LandBuySettlement const&     settlement,
+        bool                         copyParentPermTable = false
     );
 
     /**
@@ -157,10 +160,12 @@ public:
     /**
      * @brief 为玩家购买子领地。
      *
+     * @param copyParentPermTable 是否将父领地权限表快照复制到新子领地
      * @note 按范围构造默认子领地（3D，owner 跟随父领地），内部获取结算对象并走购买流程。
+     * @note 权限表为非继承模型：为 true 时仅创建时复制一份快照，之后父子权限表互不影响。
      */
     LDNDAPI ll::Expected<std::shared_ptr<Land>>
-            buySubLand(Player& player, std::shared_ptr<Land> const& parent, LandAABB range);
+    buySubLand(Player& player, std::shared_ptr<Land> const& parent, LandAABB range, bool copyParentPermTable = false);
 
     /**
      * @brief 调整领地范围并结算差价。
