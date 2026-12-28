@@ -12,7 +12,7 @@
 
 - 无状态：所有方法为静态方法，不持有注册表、配置、价格服务或领地实例。
 - 运行时数据全部由调用方传入：玩家、领地、范围、目标 UUID、注册表、层级服务、价格服务。
-- 统一返回 `ll::Expected<>` 或 `ll::Expected<T>`。自身检查失败返回 `LandPolicyError`，委托校验器失败返回 `LandCreateError`，文案按调用方语言生成。
+- 统一返回 `ll::Expected<>` 或 `ll::Expected<T>`。失败返回统一错误类型 `LandError`（infra 的通用错误 + 各模块独立错误码与分类），文案按调用方语言延迟生成。
 - 只判断和计算检查结果，不修改领地、不发布事件、不做经济扣款、不启动选区或界面。
 - 调用方负责执行副作用（经济结算、持久化、事件发布、选区流程）。
 
@@ -22,10 +22,13 @@
 | --- | --- | --- |
 | `LandRemovalPolicy` | `pland/enums/LandRemovalPolicy.h` | 删除策略：`CurrentOnly` / `Recursive` / `PromoteChildren` / `TransferChildren` |
 | `LandRefundSettlement` | `pland/land/LandRefundSettlement.h` | 退款结算：`recipient` 收款玩家、`amount` 金额（0 表示无需退款） |
-| `LandPolicyErrorCode` | `pland/land/policy/LandPolicyError.h` | 策略检查失败原因枚举 |
-| `LandPolicyError` | `pland/land/policy/LandPolicyError.h` | 携带错误码的策略检查错误，按语言生成文案 |
-| `LandCreateErrorCode` | `pland/land/validator/LandCreateError.h` | 创建校验失败原因枚举 |
-| `LandCreateError` | `pland/land/validator/LandCreateError.h` | 携带错误码与数据的创建校验错误，按语言生成文案 |
+| `IErrorCategory` | `pland/infra/error/IErrorCategory.h` | 通用错误分类接口，按 locale 与上下文生成文案 |
+| `ErrorCode` | `pland/infra/error/ErrorCode.h` | 类型擦除错误码，保存分类与模块内错误码值 |
+| `Error` | `pland/infra/error/Error.h` | 通用 `ll::ErrorInfoBase` 实现，持有错误码与类型擦除上下文 |
+| `LandError` | `pland/land/LandError.h` | `infra::Error` 别名与 `makeLandError` 辅助 |
+| `LandPolicyErrorCode` | `pland/land/policy/LandPolicyError.h` | 策略检查失败原因枚举与分类实现 |
+| `LandCreateErrorCode` | `pland/land/validator/LandCreateError.h` | 创建校验失败原因枚举与分类实现 |
+| `LandServiceErrorCode` | `pland/service/v2/LandServiceError.h` | 服务流程失败原因枚举与分类实现 |
 
 ## 接口分组
 

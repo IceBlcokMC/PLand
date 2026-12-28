@@ -15,7 +15,7 @@ class LandRegistry;
 /**
  * @brief 领地创建验证器
  * @note 仅校验领地范围与层级合法性，玩家与权限等策略检查由 LandPolicy 负责。
- * @note 失败时返回 LandCreateError，文案由展示方按语言生成。
+ * @note 失败时返回 LandError，文案由展示方按语言生成。
  */
 class LandCreateValidator {
 public:

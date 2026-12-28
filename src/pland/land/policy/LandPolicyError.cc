@@ -2,13 +2,24 @@
 
 #include "pland/Global.h"
 
-#include "magic_enum/magic_enum.hpp"
+#include <any>
+#include <string>
+#include <string_view>
 
 namespace land {
 
-std::string LandPolicyError::message(std::string_view locale) const noexcept {
+LandPolicyErrorCategory const& LandPolicyErrorCategory::getInstance() noexcept {
+    static LandPolicyErrorCategory instance;
+    return instance;
+}
+
+std::string_view LandPolicyErrorCategory::name() const noexcept { return kCategoryName; }
+
+std::string LandPolicyErrorCategory::message(int value, std::any const& ctx, std::string_view locale) const noexcept {
     try {
-        switch (mCode) {
+        switch (static_cast<LandPolicyErrorCode>(value)) {
+        case LandPolicyErrorCode::None:
+            return "无错误"_trl(locale);
         case LandPolicyErrorCode::LandNotFound:
             return "操作失败，领地不存在"_trl(locale);
         case LandPolicyErrorCode::OwnerlessRequiresAdmin:
@@ -21,11 +32,6 @@ std::string LandPolicyError::message(std::string_view locale) const noexcept {
             return "你所在的维度无法购买领地"_trl(locale);
         case LandPolicyErrorCode::LandTypeNotEnabled:
             return "当前领地类型未启用，请联系管理员"_trl(locale);
-        case LandPolicyErrorCode::PlayerLandCountExceeded:
-            if (auto const* p = std::get_if<PlayerLandCount>(&mPayload)) {
-                return "领地数量超过上限, 当前领地数量: {0}, 最大领地数量: {1}"_trl(locale, p->current, p->max);
-            }
-            break;
         case LandPolicyErrorCode::SubLandDisabled:
             return "子领地功能未启用"_trl(locale);
         case LandPolicyErrorCode::LeasedLandCannotCreateSub:
@@ -120,20 +126,27 @@ std::string LandPolicyError::message(std::string_view locale) const noexcept {
             return "子领地必须是3D领地"_trl(locale);
         case LandPolicyErrorCode::SubLandDimensionMismatch:
             return "子领地必须与父领地位于同一维度"_trl(locale);
+        case LandPolicyErrorCode::PlayerLandCountExceeded:
+            if (auto const* p = std::any_cast<LandPolicyErrorContext::PlayerLandCount>(&ctx)) {
+                return "领地数量超过上限, 当前领地数量: {0}, 最大领地数量: {1}"_trl(locale, p->current, p->max);
+            }
+            break;
         case LandPolicyErrorCode::InvalidLandOwner:
             return "领地归属者无效"_trl(locale);
-        case LandPolicyErrorCode::None:
-            return "无错误"_trl(locale);
         }
 
-        auto const name = magic_enum::enum_name(mCode);
-        if (name.empty()) {
-            return "未知错误: {}"_trl(locale, static_cast<std::underlying_type_t<LandPolicyErrorCode>>(mCode));
-        }
-        return "未知错误: {}"_trl(locale, name);
+        return "未知错误: {}"_trl(locale, value);
     } catch (...) {
         return "未知错误";
     }
 }
 
 } // namespace land
+
+namespace land::infra {
+
+IErrorCategory const& ErrorCodeTraits<LandPolicyErrorCode>::category() noexcept {
+    return LandPolicyErrorCategory::getInstance();
+}
+
+} // namespace land::infra

@@ -1,14 +1,13 @@
 #pragma once
 #include "pland/Global.h"
 #include "pland/aabb/LandAABB.h"
+#include "pland/infra/error/ErrorCode.h"
+#include "pland/infra/error/IErrorCategory.h"
 
-#include "ll/api/Expected.h"
-
+#include <any>
 #include <cstdint>
 #include <string>
 #include <string_view>
-#include <utility>
-#include <variant>
 
 namespace land {
 
@@ -27,48 +26,53 @@ enum class LandCreateErrorCode : uint8_t {
     SubLandNotInParent            = 10,
 };
 
-class LandCreateError final : public ll::ErrorInfoBase {
+namespace LandCreateErrorContext {
+
+struct RangeLimit {
+    int limit;
+};
+
+struct HeightPair {
+    int actual;
+    int limit;
+};
+
+struct RangePair {
+    LandAABB current;
+    LandAABB other;
+};
+
+struct LandRef {
+    std::string name;
+    LandID      id;
+};
+
+struct LandSpacing {
+    LandRef land;
+    int     spacing;
+    int     minSpacing;
+};
+
+} // namespace LandCreateErrorContext
+
+class LandCreateErrorCategory final : public infra::IErrorCategory {
 public:
-    struct RangeLimit {
-        int limit;
-    };
+    inline static constexpr std::string_view kCategoryName = "Validator";
 
-    struct HeightPair {
-        int actual;
-        int limit;
-    };
+    static LandCreateErrorCategory const& getInstance() noexcept;
 
-    struct RangePair {
-        LandAABB current;
-        LandAABB other;
-    };
+    [[nodiscard]] std::string_view name() const noexcept override;
 
-    struct LandRef {
-        std::string name;
-        LandID      id;
-    };
-
-    struct LandSpacing {
-        LandRef land;
-        int     spacing;
-        int     minSpacing;
-    };
-
-    using Payload = std::variant<std::monostate, RangeLimit, HeightPair, RangePair, LandRef, LandSpacing>;
-
-    explicit LandCreateError(LandCreateErrorCode code, Payload payload = {})
-    : mCode(code),
-      mPayload(std::move(payload)) {}
-
-    [[nodiscard]] LandCreateErrorCode code() const noexcept { return mCode; }
-
-    [[nodiscard]] Payload const& payload() const noexcept { return mPayload; }
-
-    LDAPI std::string message(std::string_view locale) const noexcept override;
-
-private:
-    LandCreateErrorCode mCode;
-    Payload             mPayload;
+    [[nodiscard]] std::string message(int value, std::any const& ctx, std::string_view locale) const noexcept override;
 };
 
 } // namespace land
+
+namespace land::infra {
+
+template <>
+struct ErrorCodeTraits<LandCreateErrorCode> {
+    static IErrorCategory const& category() noexcept;
+};
+
+} // namespace land::infra

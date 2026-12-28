@@ -3,6 +3,7 @@
 #include "pland/aabb/LandAABB.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandError.h"
 #include "pland/land/LandHierarchy.h"
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/land/validator/LandCreateError.h"
@@ -75,9 +76,10 @@ ll::Expected<> LandCreateValidator::ensureLandNotInForbiddenRange(LandAABB const
     auto const& conf = ConfigProvider::getConstraintsConfig();
     for (auto const& forbiddenRange : conf.forbiddenRanges) {
         if (forbiddenRange.dimensionId == dimid && LandAABB::isCollision(forbiddenRange.aabb, range)) {
-            return ll::makeError<LandCreateError>(
+            return makeLandError(
+
                 LandCreateErrorCode::LandInForbiddenRange,
-                LandCreateError::RangePair{range, forbiddenRange.aabb}
+                LandCreateErrorContext::RangePair{range, forbiddenRange.aabb}
             );
         }
     }
@@ -88,9 +90,10 @@ ll::Expected<> LandCreateValidator::ensureLandNotInLeaseOnlyRange(LandAABB const
     auto const& conf = ConfigProvider::getConstraintsConfig();
     for (auto const& leaseOnlyRange : conf.leaseOnlyRanges) {
         if (leaseOnlyRange.dimensionId == dimid && LandAABB::isCollision(leaseOnlyRange.aabb, range)) {
-            return ll::makeError<LandCreateError>(
+            return makeLandError(
+
                 LandCreateErrorCode::LandInLeaseOnlyRange,
-                LandCreateError::RangePair{range, leaseOnlyRange.aabb}
+                LandCreateErrorContext::RangePair{range, leaseOnlyRange.aabb}
             );
         }
     }
@@ -106,40 +109,45 @@ ll::Expected<> LandCreateValidator::ensureLandRangeLegal(LandAABB const& range, 
 
     auto dimension = ll::service::getLevel()->getDimension(dimid).lock();
     if (!dimension) {
-        return ll::makeError<LandCreateError>(LandCreateErrorCode::DimensionUnavailable);
+        return makeLandError(LandCreateErrorCode::DimensionUnavailable);
     }
 
     if (length < conf.minSideLength || width < conf.minSideLength) {
-        return ll::makeError<LandCreateError>(
+        return makeLandError(
+
             LandCreateErrorCode::LandRangeTooSmall,
-            LandCreateError::RangeLimit{conf.minSideLength}
+            LandCreateErrorContext::RangeLimit{conf.minSideLength}
         );
     }
     if (length > conf.maxSideLength || width > conf.maxSideLength) {
-        return ll::makeError<LandCreateError>(
+        return makeLandError(
+
             LandCreateErrorCode::LandRangeTooLarge,
-            LandCreateError::RangeLimit{conf.maxSideLength}
+            LandCreateErrorContext::RangeLimit{conf.maxSideLength}
         );
     }
 
     if (is3D) {
         auto& dimHeightRange = dimension->mHeightRange;
         if (range.min.y < dimHeightRange->mMin) {
-            return ll::makeError<LandCreateError>(
+            return makeLandError(
+
                 LandCreateErrorCode::LandHeightOutOfDimensionRange,
-                LandCreateError::HeightPair{range.min.y, dimHeightRange->mMin}
+                LandCreateErrorContext::HeightPair{range.min.y, dimHeightRange->mMin}
             );
         }
         if (range.max.y > dimHeightRange->mMax) {
-            return ll::makeError<LandCreateError>(
+            return makeLandError(
+
                 LandCreateErrorCode::LandHeightOutOfDimensionRange,
-                LandCreateError::HeightPair{range.max.y, dimHeightRange->mMax}
+                LandCreateErrorContext::HeightPair{range.max.y, dimHeightRange->mMax}
             );
         }
         if (height < conf.minHeight) {
-            return ll::makeError<LandCreateError>(
+            return makeLandError(
+
                 LandCreateErrorCode::LandHeightTooSmall,
-                LandCreateError::HeightPair{height, conf.minHeight}
+                LandCreateErrorContext::HeightPair{height, conf.minHeight}
             );
         }
     }
@@ -169,16 +177,18 @@ ll::Expected<> LandCreateValidator::ensureLandRangeNoConflict(
         }
 
         if (LandAABB::isCollision(ld->getAABB(), aabb)) {
-            return ll::makeError<LandCreateError>(
+            return makeLandError(
+
                 LandCreateErrorCode::LandRangeConflict,
-                LandCreateError::LandRef{ld->getName(), ld->getId()}
+                LandCreateErrorContext::LandRef{ld->getName(), ld->getId()}
             );
         }
         if (!LandAABB::isComplisWithMinSpacing(ld->getAABB(), aabb, conf.minDistance)) {
             int actualDist = LandAABB::getMinSpacing(ld->getAABB(), aabb, conf.includeY);
-            return ll::makeError<LandCreateError>(
+            return makeLandError(
+
                 LandCreateErrorCode::LandSpacingTooSmall,
-                LandCreateError::LandSpacing{
+                LandCreateErrorContext::LandSpacing{
                     {ld->getName(), ld->getId()},
                     actualDist,
                     conf.minDistance
@@ -195,9 +205,10 @@ ll::Expected<> LandCreateValidator::ensureSubLandPositionLegal(
     LandAABB const&              subRange
 ) {
     if (!LandAABB::isContain(parent->getAABB(), subRange)) {
-        return ll::makeError<LandCreateError>(
+        return makeLandError(
+
             LandCreateErrorCode::SubLandNotInParent,
-            LandCreateError::RangePair{subRange, parent->getAABB()}
+            LandCreateErrorContext::RangePair{subRange, parent->getAABB()}
         );
     }
 
@@ -221,16 +232,18 @@ ll::Expected<> LandCreateValidator::ensureSubLandPositionLegal(
         auto& memberAABB = member->getAABB();
 
         if (LandAABB::isCollision(memberAABB, subRange)) {
-            return ll::makeError<LandCreateError>(
+            return makeLandError(
+
                 LandCreateErrorCode::LandRangeConflict,
-                LandCreateError::LandRef{member->getName(), member->getId()}
+                LandCreateErrorContext::LandRef{member->getName(), member->getId()}
             );
         }
         if (!LandAABB::isComplisWithMinSpacing(memberAABB, subRange, minSpacing, includeY)) {
             int actualDist = LandAABB::getMinSpacing(memberAABB, subRange, includeY);
-            return ll::makeError<LandCreateError>(
+            return makeLandError(
+
                 LandCreateErrorCode::LandSpacingTooSmall,
-                LandCreateError::LandSpacing{
+                LandCreateErrorContext::LandSpacing{
                     {member->getName(), member->getId()},
                     actualDist,
                     minSpacing

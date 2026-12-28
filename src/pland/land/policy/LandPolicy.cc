@@ -4,6 +4,7 @@
 #include "pland/enums/LeaseState.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
+#include "pland/land/LandError.h"
 #include "pland/land/LandHierarchy.h"
 #include "pland/land/policy/LandPolicyError.h"
 #include "pland/land/repo/LandRegistry.h"
@@ -23,10 +24,10 @@ namespace {
 
 ll::Expected<> validateOrdinaryCreateConfig(LandDimid dimid, bool is3D) {
     if (!ConfigProvider::isDimensionAllowedForPurchase(dimid)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::DimensionNotAllowedForPurchase);
+        return makeLandError(LandPolicyErrorCode::DimensionNotAllowedForPurchase);
     }
     if (!ConfigProvider::isPurchaseModeEnabled(is3D)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandTypeNotEnabled);
+        return makeLandError(LandPolicyErrorCode::LandTypeNotEnabled);
     }
     return {};
 }
@@ -36,49 +37,52 @@ validateSubCreateConfig(mce::UUID const& playerUuid, std::shared_ptr<Land> const
     return LandPolicy::validateManage(registry, playerUuid, parent)
         .and_then([&]() -> ll::Expected<> {
             if (!ConfigProvider::isSubLandEnabled()) {
-                return ll::makeError<LandPolicyError>(LandPolicyErrorCode::SubLandDisabled);
+                return makeLandError(LandPolicyErrorCode::SubLandDisabled);
             }
             return {};
         })
         .and_then([&]() -> ll::Expected<> {
             if (!ConfigProvider::isDimensionAllowedForPurchase(parent->getDimensionId())) {
-                return ll::makeError<LandPolicyError>(LandPolicyErrorCode::DimensionNotAllowedForPurchase);
+                return makeLandError(
+
+                    LandPolicyErrorCode::DimensionNotAllowedForPurchase
+                );
             }
             return {};
         })
         .and_then([&]() -> ll::Expected<> {
             if (!parent->isBought()) {
-                return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasedLandCannotCreateSub);
+                return makeLandError(LandPolicyErrorCode::LeasedLandCannotCreateSub);
             }
             // 无主领地派生子领地仅管理员可操作，仅检查直接父领地，不限制整棵树
             if (parent->isOwnerless() && !registry.isOperator(playerUuid)) {
-                return ll::makeError<LandPolicyError>(LandPolicyErrorCode::OwnerlessSubRequiresAdmin);
+                return makeLandError(LandPolicyErrorCode::OwnerlessSubRequiresAdmin);
             }
             return {};
         })
         .and_then([&]() -> ll::Expected<> {
             if (!parent->canCreateSubLand()) {
-                return ll::makeError<LandPolicyError>(LandPolicyErrorCode::CannotCreateMoreSubLand);
+                return makeLandError(LandPolicyErrorCode::CannotCreateMoreSubLand);
             }
             return {};
         });
 }
 
 ll::Expected<> validateCreateLandOwner(std::shared_ptr<Land> const& land) {
-    if (!land->isPlayerOwned() || land->getOwner() == mce::UUID::EMPTY() || !mce::UUID::canParse(land->getRawOwner())) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidLandOwner);
+    if (!land->isPlayerOwned() || land->getOwner() == mce::UUID::EMPTY()) {
+        return makeLandError(LandPolicyErrorCode::InvalidLandOwner);
     }
     return {};
 }
 
 ll::Expected<> validateLeasingMode(std::shared_ptr<Land> const& land) {
     if (!ConfigProvider::isDimensionAllowedForLeasing(land->getDimensionId())) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::DimensionNotAllowedForLeasing);
+        return makeLandError(LandPolicyErrorCode::DimensionNotAllowedForLeasing);
     }
     auto const& leasing     = ConfigProvider::getLeasingConfig();
     bool const  modeEnabled = land->is3D() ? leasing.mode3D.enabled : leasing.mode2D.enabled;
     if (!modeEnabled) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandTypeNotEnabled);
+        return makeLandError(LandPolicyErrorCode::LandTypeNotEnabled);
     }
     return {};
 }
@@ -88,21 +92,21 @@ ll::Expected<> validateLeasingMode(std::shared_ptr<Land> const& land) {
 ll::Expected<>
 LandPolicy::validateManage(LandRegistry& registry, mce::UUID const& uuid, std::shared_ptr<Land> const& land) {
     if (!land) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+        return makeLandError(LandPolicyErrorCode::LandNotFound);
     }
     if (land->isOwner(uuid) || registry.isOperator(uuid)) {
         return {};
     }
     if (land->isOwnerless()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::OwnerlessRequiresAdmin);
+        return makeLandError(LandPolicyErrorCode::OwnerlessRequiresAdmin);
     }
-    return ll::makeError<LandPolicyError>(LandPolicyErrorCode::NotOwner);
+    return makeLandError(LandPolicyErrorCode::NotOwner);
 }
 
 ll::Expected<LandRole>
 LandPolicy::resolveRole(LandRegistry& registry, mce::UUID const& uuid, std::shared_ptr<Land> const& land) {
     if (!land) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+        return makeLandError(LandPolicyErrorCode::LandNotFound);
     }
     if (registry.isOperator(uuid)) {
         return LandRole::Admin;
@@ -124,7 +128,7 @@ ll::Expected<> LandPolicy::validateOperable(LandRegistry& registry, Player& play
         return res;
     }
     if (!registry.isOperator(player.getUuid()) && land->isLeased() && !land->isLeaseActive()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandStateNotOperable);
+        return makeLandError(LandPolicyErrorCode::LandStateNotOperable);
     }
     return {};
 }
@@ -134,9 +138,10 @@ ll::Expected<> LandPolicy::validatePlayerLandCount(LandRegistry& registry, mce::
     auto const& conf  = ConfigProvider::getConstraintsConfig();
 
     if ((!adminExempt || !registry.isOperator(uuid)) && count >= conf.maxLandsPerPlayer) {
-        return ll::makeError<LandPolicyError>(
+        return makeLandError(
+
             LandPolicyErrorCode::PlayerLandCountExceeded,
-            LandPolicyError::PlayerLandCount{count, conf.maxLandsPerPlayer}
+            LandPolicyErrorContext::PlayerLandCount{count, conf.maxLandsPerPlayer}
         );
     }
     return {};
@@ -150,7 +155,7 @@ ll::Expected<> LandPolicy::validateCreateOrdinary(LandRegistry& registry, Player
 
 ll::Expected<> LandPolicy::validateCreateOrdinary(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     if (!land) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+        return makeLandError(LandPolicyErrorCode::LandNotFound);
     }
     return validateCreateLandOwner(land)
         .and_then([&]() { return validateOrdinaryCreateConfig(land->getDimensionId(), land->is3D()); })
@@ -172,7 +177,7 @@ ll::Expected<> LandPolicy::validateCreateSub(
     std::shared_ptr<Land> const& sub
 ) {
     if (!parent || !sub) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+        return makeLandError(LandPolicyErrorCode::LandNotFound);
     }
     return validateSubCreateConfig(playerUuid, parent, registry)
         .and_then([&]() -> ll::Expected<> {
@@ -190,10 +195,10 @@ ll::Expected<> LandPolicy::validateResize(LandRegistry& registry, Player& player
         return res;
     }
     if (!land->isOrdinaryLand()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::CannotResizeLand);
+        return makeLandError(LandPolicyErrorCode::CannotResizeLand);
     }
     if (land->isLeased()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasedLandCannotResize);
+        return makeLandError(LandPolicyErrorCode::LeasedLandCannotResize);
     }
     return {};
 }
@@ -223,7 +228,7 @@ ll::Expected<LandRefundSettlement> LandPolicy::validateDelete(
     bool const hierarchical = policy == LandRemovalPolicy::Recursive || policy == LandRemovalPolicy::PromoteChildren
                            || policy == LandRemovalPolicy::TransferChildren;
     if (hierarchical && !land->isBought()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasedLandUnsupported);
+        return makeLandError(LandPolicyErrorCode::LeasedLandUnsupported);
     }
 
     bool valid = false;
@@ -242,14 +247,14 @@ ll::Expected<LandRefundSettlement> LandPolicy::validateDelete(
         break;
     }
     if (!valid) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidRemovalPolicy);
+        return makeLandError(LandPolicyErrorCode::InvalidRemovalPolicy);
     }
 
     if ((policy == LandRemovalPolicy::Recursive || policy == LandRemovalPolicy::TransferChildren)
         && !registry.isOperator(player.getUuid())) {
         for (auto const& descendant : LandHierarchy::iterateDescendants(registry, land)) {
             if (descendant->isOwnerless()) {
-                return ll::makeError<LandPolicyError>(LandPolicyErrorCode::DescendantContainsOwnerless);
+                return makeLandError(LandPolicyErrorCode::DescendantContainsOwnerless);
             }
         }
     }
@@ -272,20 +277,20 @@ ll::Expected<LandRefundSettlement> LandPolicy::validateSetOwnerless(
 
     auto const& conf = ConfigProvider::getOwnerlessConfig();
     if (!conf.enabled) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::OwnerlessFeatureDisabled);
+        return makeLandError(LandPolicyErrorCode::OwnerlessFeatureDisabled);
     }
     if (!conf.allowSetOwnerlessByOwner && !registry.isOperator(player.getUuid())) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::AdminOnly);
+        return makeLandError(LandPolicyErrorCode::AdminOnly);
     }
     if (land->isOwnerless()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::AlreadyOwnerless);
+        return makeLandError(LandPolicyErrorCode::AlreadyOwnerless);
     }
     if (land->isLeased()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasedCannotSetOwnerless);
+        return makeLandError(LandPolicyErrorCode::LeasedCannotSetOwnerless);
     }
     // 树中间和树末尾的领地不能转为无主，避免无主状态与层级归属冲突
     if (!land->isOrdinaryLand()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::NonOrdinaryCannotSetOwnerless);
+        return makeLandError(LandPolicyErrorCode::NonOrdinaryCannotSetOwnerless);
     }
 
     if (!land->isPlayerOwned()) {
@@ -305,15 +310,15 @@ ll::Expected<> LandPolicy::validateTransfer(
     }
     // 系统领地只能由管理员决定归属
     if (land->isSystemOwned() && !registry.isOperator(player.getUuid())) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::AdminOnly);
+        return makeLandError(LandPolicyErrorCode::AdminOnly);
     }
     if (target == mce::UUID::EMPTY() || target == SYSTEM_ACCOUNT_UUID) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidTargetOwner);
+        return makeLandError(LandPolicyErrorCode::InvalidTargetOwner);
     }
     auto const playerUuid = player.getUuid();
     auto const isOperator = registry.isOperator(playerUuid);
     if (!isOperator && playerUuid == target) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::CannotTransferToSelf);
+        return makeLandError(LandPolicyErrorCode::CannotTransferToSelf);
     }
     return validatePlayerLandCount(registry, target);
 }
@@ -328,16 +333,16 @@ ll::Expected<> LandPolicy::validateAddMember(
         return res;
     }
     if (!land->isPlayerOwned()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::OwnerlessCannotAddMember);
+        return makeLandError(LandPolicyErrorCode::OwnerlessCannotAddMember);
     }
     if (target == mce::UUID::EMPTY() || target == SYSTEM_ACCOUNT_UUID) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidTargetMember);
+        return makeLandError(LandPolicyErrorCode::InvalidTargetMember);
     }
     if (land->isOwner(target)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::OwnerCannotBeMember);
+        return makeLandError(LandPolicyErrorCode::OwnerCannotBeMember);
     }
     if (land->isMember(target)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::AlreadyMember);
+        return makeLandError(LandPolicyErrorCode::AlreadyMember);
     }
     return {};
 }
@@ -352,7 +357,7 @@ ll::Expected<> LandPolicy::validateRemoveMember(
         return res;
     }
     if (!land->isMember(target)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::NotMember);
+        return makeLandError(LandPolicyErrorCode::NotMember);
     }
     return {};
 }
@@ -386,7 +391,7 @@ ll::Expected<> LandPolicy::validateSetTeleportPos(
         return res;
     }
     if (!land->getAABB().hasPos(point)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::TeleportOutOfRange);
+        return makeLandError(LandPolicyErrorCode::TeleportOutOfRange);
     }
     return {};
 }
@@ -394,17 +399,17 @@ ll::Expected<> LandPolicy::validateSetTeleportPos(
 ll::Expected<LandRefundSettlement>
 LandPolicy::validateRefund(service::LandPriceService& price, std::shared_ptr<Land> const& land, bool recursive) {
     if (land->isLeased()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasedLandCannotRefund);
+        return makeLandError(LandPolicyErrorCode::LeasedLandCannotRefund);
     }
     switch (land->getOwnershipKind()) {
     case LandOwnershipKind::Player:
         break;
     case LandOwnershipKind::PendingMigration:
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::PendingMigrationCannotRefund);
+        return makeLandError(LandPolicyErrorCode::PendingMigrationCannotRefund);
     case LandOwnershipKind::System:
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::SystemOwnedCannotRefund);
+        return makeLandError(LandPolicyErrorCode::SystemOwnedCannotRefund);
     case LandOwnershipKind::Ownerless:
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::OwnerlessCannotRefund);
+        return makeLandError(LandPolicyErrorCode::OwnerlessCannotRefund);
     }
 
     auto const& owner = land->getOwner();
@@ -422,16 +427,16 @@ LandPolicy::validateRefund(service::LandPriceService& price, std::shared_ptr<Lan
 
 ll::Expected<> LandPolicy::validateLeasedLand(std::shared_ptr<Land> const& land) {
     if (!land) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+        return makeLandError(LandPolicyErrorCode::LandNotFound);
     }
     if (!land->isLeased()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::NotLeasedLand);
+        return makeLandError(LandPolicyErrorCode::NotLeasedLand);
     }
     if (!land->isOrdinaryLand()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasedLandInvalidHierarchy);
+        return makeLandError(LandPolicyErrorCode::LeasedLandInvalidHierarchy);
     }
     if (land->getLeaseState() == LeaseState::None) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidLeaseState);
+        return makeLandError(LandPolicyErrorCode::InvalidLeaseState);
     }
     return {};
 }
@@ -439,7 +444,7 @@ ll::Expected<> LandPolicy::validateLeasedLand(std::shared_ptr<Land> const& land)
 ll::Expected<> LandPolicy::validateLeaseDuration(int days) {
     auto const& duration = ConfigProvider::getLeasingConfig().duration;
     if (days < duration.minPeriod || days > duration.maxPeriod) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidLeaseDuration);
+        return makeLandError(LandPolicyErrorCode::InvalidLeaseDuration);
     }
     return {};
 }
@@ -447,7 +452,7 @@ ll::Expected<> LandPolicy::validateLeaseDuration(int days) {
 ll::Expected<> LandPolicy::validateRenewDuration(int days) {
     auto const& duration = ConfigProvider::getLeasingConfig().duration;
     if (days < duration.minPeriod || days > duration.maxPeriod) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidRenewDuration);
+        return makeLandError(LandPolicyErrorCode::InvalidRenewDuration);
     }
     return {};
 }
@@ -459,7 +464,7 @@ ll::Expected<> LandPolicy::validateCreateLeasedLand(
     int                          days
 ) {
     if (!ConfigProvider::isLeasingEnabled()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasingDisabled);
+        return makeLandError(LandPolicyErrorCode::LeasingDisabled);
     }
     if (auto res = validateLeasingMode(land); !res) {
         return res;
@@ -479,7 +484,7 @@ LandPolicy::validateRenewLease(LandRegistry& registry, Player& player, std::shar
         return res;
     }
     if (land->isLeaseExpired()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeaseExpiredCannotRenew);
+        return makeLandError(LandPolicyErrorCode::LeaseExpiredCannotRenew);
     }
     if (auto res = validateRenewDuration(days); !res) {
         return res;
@@ -492,7 +497,7 @@ ll::Expected<> LandPolicy::validateFreezeLease(std::shared_ptr<Land> const& land
         return res;
     }
     if (!land->isLeaseActive()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeaseNotActiveCannotFreeze);
+        return makeLandError(LandPolicyErrorCode::LeaseNotActiveCannotFreeze);
     }
     return {};
 }
@@ -504,10 +509,10 @@ ll::Expected<> LandPolicy::validateLeaseStartAt(std::shared_ptr<Land> const& lan
         return res;
     }
     if (!time_utils::ensureTimestamp(startAt)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidTimestamp);
+        return makeLandError(LandPolicyErrorCode::InvalidTimestamp);
     }
     if (startAt >= land->getLeaseEndAt()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeaseStartNotBeforeEnd);
+        return makeLandError(LandPolicyErrorCode::LeaseStartNotBeforeEnd);
     }
     return {};
 }
@@ -517,10 +522,10 @@ ll::Expected<> LandPolicy::validateLeaseEndAt(std::shared_ptr<Land> const& land,
         return res;
     }
     if (!time_utils::ensureTimestamp(endAt)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidTimestamp);
+        return makeLandError(LandPolicyErrorCode::InvalidTimestamp);
     }
     if (endAt <= land->getLeaseStartAt()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeaseEndNotAfterStart);
+        return makeLandError(LandPolicyErrorCode::LeaseEndNotAfterStart);
     }
     return {};
 }
@@ -531,10 +536,10 @@ LandPolicy::validateToBought(LandRegistry& registry, mce::UUID const& uuid, std:
         return res;
     }
     if (!registry.isOperator(uuid)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::AdminOnly);
+        return makeLandError(LandPolicyErrorCode::AdminOnly);
     }
     if (land->getOwnershipKind() == LandOwnershipKind::PendingMigration) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::PendingMigrationCannotConvert);
+        return makeLandError(LandPolicyErrorCode::PendingMigrationCannotConvert);
     }
     return {};
 }
@@ -546,30 +551,30 @@ ll::Expected<> LandPolicy::validateToLeased(
     int                          days
 ) {
     if (!land) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+        return makeLandError(LandPolicyErrorCode::LandNotFound);
     }
     if (!registry.isOperator(uuid)) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::AdminOnly);
+        return makeLandError(LandPolicyErrorCode::AdminOnly);
     }
     if (!ConfigProvider::isLeasingEnabled()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasingDisabled);
+        return makeLandError(LandPolicyErrorCode::LeasingDisabled);
     }
     // 转租赁要求领地为玩家持有，必须是有效的租赁人
     switch (land->getOwnershipKind()) {
     case LandOwnershipKind::Player:
         break;
     case LandOwnershipKind::PendingMigration:
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::PendingMigrationCannotConvert);
+        return makeLandError(LandPolicyErrorCode::PendingMigrationCannotConvert);
     case LandOwnershipKind::Ownerless:
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::OwnerlessCannotToLeased);
+        return makeLandError(LandPolicyErrorCode::OwnerlessCannotToLeased);
     case LandOwnershipKind::System:
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::SystemOwnedCannotToLeased);
+        return makeLandError(LandPolicyErrorCode::SystemOwnedCannotToLeased);
     }
     if (land->isLeased()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::AlreadyLeasedLand);
+        return makeLandError(LandPolicyErrorCode::AlreadyLeasedLand);
     }
     if (!land->isOrdinaryLand()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::NonOrdinaryCannotToLeased);
+        return makeLandError(LandPolicyErrorCode::NonOrdinaryCannotToLeased);
     }
     if (auto res = validateLeasingMode(land); !res) {
         return res;
@@ -579,17 +584,17 @@ ll::Expected<> LandPolicy::validateToLeased(
 
 ll::Expected<> LandPolicy::validateCleanExpiredDays(int daysOverdue) {
     if (daysOverdue < 0) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::InvalidCleanExpiredDays);
+        return makeLandError(LandPolicyErrorCode::InvalidCleanExpiredDays);
     }
     return {};
 }
 
 ll::Expected<> LandPolicy::validateBoughtLand(std::shared_ptr<Land> const& land) {
     if (!land) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+        return makeLandError(LandPolicyErrorCode::LandNotFound);
     }
     if (!land->isBought()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasedLandUnsupported);
+        return makeLandError(LandPolicyErrorCode::LeasedLandUnsupported);
     }
     return {};
 }
@@ -597,19 +602,19 @@ ll::Expected<> LandPolicy::validateBoughtLand(std::shared_ptr<Land> const& land)
 ll::Expected<>
 LandPolicy::validateSubLandRelation(std::shared_ptr<Land> const& parent, std::shared_ptr<Land> const& sub) {
     if (!parent || !sub) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LandNotFound);
+        return makeLandError(LandPolicyErrorCode::LandNotFound);
     }
     if (!parent->isBought() || !sub->isBought()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::LeasedLandUnsupported);
+        return makeLandError(LandPolicyErrorCode::LeasedLandUnsupported);
     }
     if (!sub->isOrdinaryLand()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::SubLandMustBeOrdinary);
+        return makeLandError(LandPolicyErrorCode::SubLandMustBeOrdinary);
     }
     if (!sub->is3D()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::SubLandMustBe3D);
+        return makeLandError(LandPolicyErrorCode::SubLandMustBe3D);
     }
     if (parent->getDimensionId() != sub->getDimensionId()) {
-        return ll::makeError<LandPolicyError>(LandPolicyErrorCode::SubLandDimensionMismatch);
+        return makeLandError(LandPolicyErrorCode::SubLandDimensionMismatch);
     }
     return {};
 }
