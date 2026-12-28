@@ -118,11 +118,12 @@ jspp::Local<jspp::Value> modalFormSendTo(ll::form::ModalForm& self, Player& play
     return promise;
 }
 
-// TODO: 按钮级回调与表单级 Promise 同时存在时的行为准则待确认，见 https://github.com/LiteLDev/LeviLamina/issues/1897
 jspp::Local<jspp::Value> simpleFormSendTo(ll::form::SimpleForm& self, Player& player) {
     auto handle  = TrackedPromiseResolver::create();
     auto promise = handle->resolver().promise();
 
+    // https://github.com/LiteLDev/LeviLamina/issues/1897
+    // https://github.com/LiteLDev/LeviLamina/commit/8f40d94229ee8103f8cd41d9b1672835c702d5f2
     self.sendTo(player, [handle](Player&, int index, ll::form::FormCancelReason cancelReason) {
         resolveFormPromise(handle, cancelReason, [&](jspp::Local<jspp::Object> const& obj) {
             obj->set(jspp::String::newString("index"), jspp::Number::newNumber(index));
