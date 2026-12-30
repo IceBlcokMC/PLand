@@ -35,6 +35,8 @@ using LandDimid = int;     // 领地所在维度
 
 inline constexpr LandID INVALID_LAND_ID = -1; // 无效的领地ID / 默认值
 
+inline constexpr int ROOT_LAND_NESTED_LEVEL = 0; // 根领地的层级深度（无父领地）
+
 inline int constexpr GlobalSubLandMaxNestedLevel = 16; // 子领地最大嵌套层数
 
 // Minecraft UUID::fromString / canParse 仅允许 0-9, a-f, A-F

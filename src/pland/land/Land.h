@@ -302,6 +302,18 @@ public:
     LDNDAPI LandID getParentLandID() const;
 
     /**
+     * @brief 获取缓存的根领地 ID
+     *
+     * @note 普通领地返回 INVALID_LAND_ID；父领地返回自身 ID；子领地返回所属根领地 ID
+     */
+    LDNDAPI LandID getRootLandID() const;
+
+    /**
+     * @brief 判断当前领地是否有根领地 (内联API)
+     */
+    inline bool hasRootLandID() const { return getRootLandID() != INVALID_LAND_ID; }
+
+    /**
      * @brief 获取子领地 ID (当前领地名下的所有子领地)
      */
     LDNDAPI std::vector<LandID> getSubLandIDs() const;
@@ -343,6 +355,8 @@ private:
     void _setCachedNestedLevel(int level);
 
     void _setLandId(LandID id);
+
+    void _setCachedRootLandID(LandID id);
 
     void _reinit(LandContext context, unsigned int dirtyDiff);
 

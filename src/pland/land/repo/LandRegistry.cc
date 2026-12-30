@@ -525,7 +525,7 @@ LandRegistry::LandRegistry(PLand& mod) : impl(std::make_unique<Impl>()) {
         }
 
         for (auto& root : familyTreeRoot) {
-            LandHierarchy::updateNestedLevels(*this, root, 0);
+            LandHierarchy::updateNestedLevels(*this, root, ROOT_LAND_NESTED_LEVEL);
         }
         logger.info("构建完成，共处理 {} 个领地组", familyTreeRoot.size());
     }

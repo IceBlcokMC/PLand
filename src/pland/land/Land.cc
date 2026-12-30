@@ -43,6 +43,7 @@ struct Land::Impl {
     mutable std::optional<mce::UUID>      mCacheOwner;
     mutable std::unordered_set<mce::UUID> mCacheMembers;
     mutable std::optional<int>            mCacheNestedLevel;
+    mutable LandID                        mCacheRootLandId{INVALID_LAND_ID};
 
     void initCache() {
         mCacheOwner = std::nullopt;
@@ -328,9 +329,10 @@ bool Land::canCreateSubLand() const {
 }
 
 LandID              Land::getParentLandID() const { return impl->mContext.parentLandId; }
+LandID              Land::getRootLandID() const { return impl->mCacheRootLandId; }
 std::vector<LandID> Land::getSubLandIDs() const { return impl->mContext.subLandIds; }
 
-int Land::getNestedLevel() const { return impl->mCacheNestedLevel.value_or(0); }
+int Land::getNestedLevel() const { return impl->mCacheNestedLevel.value_or(ROOT_LAND_NESTED_LEVEL); }
 
 
 bool Land::isCollision(BlockPos const& pos, int radius) const {
@@ -372,6 +374,7 @@ bool Land::operator==(Land const& other) const { return impl->mContext.id == oth
 LandContext& Land::_getContext() const { return impl->mContext; }
 void         Land::_setCachedNestedLevel(int level) { impl->mCacheNestedLevel = level; }
 void         Land::_setLandId(LandID id) { impl->mContext.id = id; }
+void         Land::_setCachedRootLandID(LandID id) { impl->mCacheRootLandId = id; }
 void         Land::_reinit(LandContext context, unsigned int dirtyDiff) {
     impl->mContext = std::move(context);
     resetDirtyCounter(dirtyDiff);

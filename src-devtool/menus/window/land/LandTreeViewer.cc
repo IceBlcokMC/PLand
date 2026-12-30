@@ -238,6 +238,12 @@ void LandTreeViewer::_drawNode(ImDrawList* dl, NodeLayout* node, ImVec2 const& o
 
         txtPos.y += 14.0f * scale;
         dl->AddText(NULL, 12.0f * scale, txtPos, IM_COL32(200, 200, 200, 255), line3.c_str());
+
+        if (land->hasRootLandID()) {
+            txtPos.y          += 14.0f * scale;
+            std::string line4  = fmt::format("Root: {}", land->getRootLandID());
+            dl->AddText(NULL, 12.0f * scale, txtPos, IM_COL32(170, 170, 170, 255), line4.c_str());
+        }
     }
 
     // Tooltip
@@ -249,6 +255,9 @@ void LandTreeViewer::_drawNode(ImDrawList* dl, NodeLayout* node, ImVec2 const& o
         ImGui::Text("Type: %d", (int)node->land->getType());
         if (node->land->hasParentLand()) {
             ImGui::Text("Parent: %lld", node->land->getParentLandID());
+        }
+        if (node->land->hasRootLandID()) {
+            ImGui::Text("Root: %lld", node->land->getRootLandID());
         }
         ImGui::EndTooltip();
     }

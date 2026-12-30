@@ -31,6 +31,7 @@ public:
     /**
      * 创建子领地关系
      * @note sub 必须为新创建的普通领地，被 parent 完整包含
+     * @note 成功后维护 parent 与 sub 的嵌套层级和根领地缓存
      */
     LDNDAPI static ll::Expected<>
     attachSubLand(LandRegistry& registry, std::shared_ptr<Land> const& parent, std::shared_ptr<Land> const& sub);
@@ -51,6 +52,7 @@ public:
     /**
      * 删除父领地，并将所有子领地晋升为普通领地
      * @note 仅接受 isParentLand() == true 的领地
+     * @note 晋升后重建各子树的层级与根领地缓存
      */
     LDNDAPI static ll::Expected<>
     deleteParentLandAndPromoteChildren(LandRegistry& registry, std::shared_ptr<Land> const& parent);
@@ -58,6 +60,7 @@ public:
     /**
      * 删除一个混合领地（有父有子），并将其子领地移交给爷爷领地
      * @note 仅接受 isMixLand() == true 的领地
+     * @note 移交后重建各子树的层级与根领地缓存
      */
     LDNDAPI static ll::Expected<>
     deleteMixLandAndTransferChildren(LandRegistry& registry, std::shared_ptr<Land> const& mixLand);
@@ -76,20 +79,22 @@ public:
     /**
      * @brief 获取当前领地到最顶层领地的层级深度
      * @return 根领地返回 0，其子领地依次递增
-     * @note 动态沿 parent 链计算，无缓存
+     * @note 优先读取层级缓存，缓存未初始化时回退 parent 链遍历
      */
     LDNDAPI static int getNestedLevel(LandRegistry& registry, std::shared_ptr<Land> const& land);
 
     /**
-     * 更新领地子树的缓存层级
+     * 更新领地子树的缓存层级与根领地缓存
      * @param registry 领地注册表
      * @param root 根领地(从此领地往下修改)
      * @param rootLevel 根领地层级
+     * @note 根领地缓存规则：普通领地为 INVALID_LAND_ID；父领地为自身 ID；子领地为所属根领地 ID
      */
     LDAPI static void updateNestedLevels(LandRegistry& registry, std::shared_ptr<Land> const& root, int rootLevel);
 
     /**
      * @brief 获取根领地(即最顶层的普通领地 isOrdinaryLand() == true)
+     * @note 优先使用子领地的根领地缓存直接定位，缓存无效或未初始化时回退 parent 链遍历
      */
     LDNDAPI static std::shared_ptr<Land> getRootLand(LandRegistry& registry, std::shared_ptr<Land> const& land);
 

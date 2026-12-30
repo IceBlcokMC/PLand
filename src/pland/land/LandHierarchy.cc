@@ -31,6 +31,16 @@ ll::Expected<> LandHierarchy::attachSubLand(
     if (result) {
         // parent 可能位于任意层级，但parent下新建的 sub 领地，这个新领地没有子节点，直接进行 +1
         sub->_setCachedNestedLevel(parent->getNestedLevel() + 1);
+
+        // 如果父领地无上级领地（根），按照约定，自己就是根节点
+        // [...任意层级的领地/根] -> parent-> sub
+        //         ^                  |      |
+        //         |--<<--<<--<<--<<--|-<<-<-|
+        if (!parent->hasParentLand()) {
+            parent->_setCachedRootLandID(parent->getId());
+        }
+        // 父领地已有上级（已设置），同一个子树, 根不变，直接继承
+        sub->_setCachedRootLandID(parent->getRootLandID());
     }
     return result;
 }
@@ -49,12 +59,13 @@ ll::Expected<> LandHierarchy::deleteSubLand(LandRegistry& registry, std::shared_
     }
 
     // isSubLand 约束 sub 必须为最底层，那么 sub 后面没有任何节点，这里不需要更新层级缓存
-    return registry.executeTransaction({parent, sub}, [&](TransactionContext& context) -> bool {
+    auto result = registry.executeTransaction({parent, sub}, [&](TransactionContext& context) -> bool {
         std::erase_if(parent->_getContext().subLandIds, [&](LandID id) { return id == sub->getId(); });
         parent->markDirty();
         context.markForRemoval(sub);
         return true;
     });
+    return result;
 }
 
 ll::Expected<> LandHierarchy::deleteLandRecursive(LandRegistry& registry, std::shared_ptr<Land> const& land) {
@@ -75,7 +86,7 @@ ll::Expected<> LandHierarchy::deleteLandRecursive(LandRegistry& registry, std::s
     auto removalTargets = getSelfAndDescendants(registry, land);
     txnParticipants.insert(removalTargets.begin(), removalTargets.end());
 
-    return registry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
+    auto result = registry.executeTransaction(txnParticipants, [&](TransactionContext& context) -> bool {
         // 擦除父领地中的记录
         if (parent) {
             std::erase_if(parent->_getContext().subLandIds, [&](LandID const& id) { return id == land->getId(); });
@@ -88,6 +99,7 @@ ll::Expected<> LandHierarchy::deleteLandRecursive(LandRegistry& registry, std::s
         }
         return true;
     });
+    return result;
 }
 
 ll::Expected<>
@@ -185,12 +197,16 @@ LandHierarchy::getSubLands(LandRegistry& registry, std::shared_ptr<Land> const& 
 
 int LandHierarchy::getNestedLevel(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     if (!land->hasParentLand()) {
-        return 0;
+        return ROOT_LAND_NESTED_LEVEL;
+    }
+    // 缓存命中就不用沿 parent 链往上爬，缓存没值时再走遍历
+    if (int cached = land->getNestedLevel(); cached > 0) {
+        return cached;
     }
 
     std::stack<std::shared_ptr<Land>> stack;
     stack.push(getParentLand(registry, land));
-    int level = 0;
+    int level = ROOT_LAND_NESTED_LEVEL;
     while (!stack.empty()) {
         auto curr = stack.top();
         stack.pop();
@@ -203,6 +219,18 @@ int LandHierarchy::getNestedLevel(LandRegistry& registry, std::shared_ptr<Land> 
 }
 
 void LandHierarchy::updateNestedLevels(LandRegistry& registry, std::shared_ptr<Land> const& root, int rootLevel) {
+    // 整棵子树的根缓存都指向同一个根领地
+    // root 自己可能还有父领地（子树移交后的场景），先向上找到真正的根
+    LandID subtreeRootId = root->getId();
+    if (root->hasParentLand()) {
+        if (root->hasRootLandID()) {
+            subtreeRootId = root->getRootLandID();
+        } else {
+            auto rootLand = getRootLand(registry, root);
+            subtreeRootId = rootLand ? rootLand->getId() : root->getId();
+        }
+    }
+
     std::stack<std::pair<std::shared_ptr<Land>, int>> stack;
     stack.push({root, rootLevel});
 
@@ -211,6 +239,12 @@ void LandHierarchy::updateNestedLevels(LandRegistry& registry, std::shared_ptr<L
         stack.pop();
 
         curr->_setCachedNestedLevel(level);
+        if (curr == root && !root->hasParentLand() && !root->hasSubLand()) {
+            // 整棵树只有一个普通领地，缓存保持无效
+            curr->_setCachedRootLandID(INVALID_LAND_ID);
+        } else {
+            curr->_setCachedRootLandID(subtreeRootId);
+        }
 
         if (curr->hasSubLand()) {
             for (auto& child : getSubLands(registry, curr)) {
@@ -219,10 +253,15 @@ void LandHierarchy::updateNestedLevels(LandRegistry& registry, std::shared_ptr<L
         }
     }
 }
-
 std::shared_ptr<Land> LandHierarchy::getRootLand(LandRegistry& registry, std::shared_ptr<Land> const& land) {
     if (!land->hasParentLand()) {
         return land;
+    }
+    // 缓存命中就不用沿 parent 链往上爬，缓存没值时再走遍历
+    if (land->hasRootLandID()) {
+        if (auto root = registry.getLand(land->getRootLandID())) {
+            return root;
+        }
     }
     std::shared_ptr<Land> cur = land;
     while (auto parent = getParentLand(registry, cur)) {
