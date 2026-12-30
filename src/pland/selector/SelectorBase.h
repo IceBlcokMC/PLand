@@ -11,7 +11,7 @@ namespace land {
 class SelectorBase : public ISelector {
     SelectorId    id_{};
     WeakEntityRef entityRef_{};
-    bool          valid_{false};
+    bool          valid_{true};
 
     friend class SelectorManager;
 
