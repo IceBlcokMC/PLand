@@ -23,10 +23,10 @@ class OrdinaryLandCreateSelector;
 class SubLandCreateSelector;
 class LandResizeSelector;
 class LandRegistry;
+class SelectorManager;
 } // namespace land
 namespace land::service {
 class LandPriceService;
-class SelectionService;
 } // namespace land::service
 
 namespace land {
@@ -42,7 +42,7 @@ LandManagementService {
     std::unique_ptr<Impl> impl;
 
 public:
-    LandManagementService(LandRegistry& registry, SelectionService& selectionService, LandPriceService& priceService);
+    LandManagementService(LandRegistry& registry, SelectorManager& selectorManager, LandPriceService& priceService);
     ~LandManagementService();
 
     LD_DISABLE_COPY_AND_MOVE(LandManagementService);
@@ -70,7 +70,7 @@ public:
      * @return 领地对象
      */
     LDNDAPI ll::Expected<std::shared_ptr<Land>>
-            buyLand(Player& player, OrdinaryLandCreateSelector* selector, int64_t money);
+            buyLand(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector, int64_t money);
 
     /**
      * 购买子领地
@@ -79,7 +79,8 @@ public:
      * @param money 需要支付的经济
      * @return 子领地对象
      */
-    LDNDAPI ll::Expected<std::shared_ptr<Land>> buyLand(Player& player, SubLandCreateSelector* selector, int64_t money);
+    LDNDAPI ll::Expected<std::shared_ptr<Land>>
+            buyLand(Player& player, std::shared_ptr<SubLandCreateSelector> selector, int64_t money);
 
     /**
      * 处理领地范围变更
@@ -87,8 +88,11 @@ public:
      * @param selector 选区
      * @param settlement 结算数据
      */
-    LDNDAPI ll::Expected<>
-            handleChangeRange(Player& player, LandResizeSelector* selector, LandResizeSettlement const& settlement);
+    LDNDAPI ll::Expected<> handleChangeRange(
+        Player&                             player,
+        std::shared_ptr<LandResizeSelector> selector,
+        LandResizeSettlement const&         settlement
+    );
 
     /**
      * 确保玩家领地数量不超过上限
@@ -140,12 +144,12 @@ private:
     ll::Expected<> _applyRangeChange(Player& player, std::shared_ptr<Land> const& land, LandAABB const& newRange);
 
     ll::Expected<std::shared_ptr<Land>>
-    _payMoneyAndCreateOrdinaryLand(Player& player, OrdinaryLandCreateSelector* selector, int64_t money);
+    _payMoneyAndCreateOrdinaryLand(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector, int64_t money);
 
     ll::Expected<> _addOrdinaryLand(Player& player, std::shared_ptr<Land> ptr);
 
     ll::Expected<std::shared_ptr<Land>>
-    _payMoneyAndCreateSubLand(Player& player, SubLandCreateSelector* selector, int64_t money);
+    _payMoneyAndCreateSubLand(Player& player, std::shared_ptr<SubLandCreateSelector> selector, int64_t money);
 
     ll::Expected<> _ensureAndAttachSubLand(Player& player, std::shared_ptr<Land> parent, std::shared_ptr<Land> sub);
 

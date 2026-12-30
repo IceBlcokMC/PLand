@@ -124,7 +124,7 @@ void selection_set_point(CommandOrigin const& ori, CommandOutput& out, SetParam 
     auto selector = PLand::getInstance().getSelectorManager()->getSelector(player);
     assert(selector);
 
-    auto abselector = selector->as<ABSelector>();
+    auto abselector = std::dynamic_pointer_cast<ABSelector>(selector);
     if (!abselector) {
         // TODO: handle thirdparty ISelector
         return;

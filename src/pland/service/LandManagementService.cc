@@ -23,10 +23,11 @@
 #include "pland/land/policy/LandPolicy.h"
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/land/validator/LandCreateValidator.h"
+#include "pland/selector/SelectorId.h"
+#include "pland/selector/SelectorManager.h"
 #include "pland/selector/land/LandResizeSelector.h"
 #include "pland/selector/land/OrdinaryLandCreateSelector.h"
 #include "pland/selector/land/SubLandCreateSelector.h"
-#include "pland/service/SelectionService.h"
 
 #include "ll/api/Expected.h"
 #include "ll/api/event/ListenerBase.h"
@@ -45,7 +46,7 @@ namespace service {
 
 struct LandManagementService::Impl {
     LandRegistry&     mRegistry;
-    SelectionService& mSelectionService;
+    SelectorManager&  mSelectorManager;
     LandPriceService& mPriceService;
 
     [[deprecated]] ll::event::ListenerPtr mLegacyOwnerMigrationListener;
@@ -71,10 +72,10 @@ struct LandManagementService::Impl {
 
 LandManagementService::LandManagementService(
     LandRegistry&     registry,
-    SelectionService& selectionService,
+    SelectorManager&  selectorManager,
     LandPriceService& priceService
 )
-: impl(std::make_unique<Impl>(registry, selectionService, priceService)) {
+: impl(std::make_unique<Impl>(registry, selectorManager, priceService)) {
     // TODO: 移除此监听器
     // 虽然 v0.18.0 移除了对 iLand 数据转换的支持，但依然可能有残存的数据未转换
     // 因此这里仅作临时转换处理，待基本无旧数据后，移除此监听器
@@ -153,8 +154,14 @@ ll::Expected<> LandManagementService::requestCreateOrdinaryLand(Player& player, 
 
     ll::event::EventBus::getInstance().publish(event::PlayerRequestCreateLandEvent{player, LandType::Ordinary});
 
-    auto selector = std::make_unique<OrdinaryLandCreateSelector>(player, is3D);
-    return impl->mSelectionService.beginSelection(player, std::move(selector));
+    auto selector = std::make_shared<OrdinaryLandCreateSelector>(player, is3D);
+    if (impl->mSelectorManager.isSelecting(player)) {
+        return ll::makeStringError("选区开启失败，当前存在未完成的选区任务"_trl(player.getLocaleCode()));
+    }
+    if (!impl->mSelectorManager.startSelection(player, std::move(selector))) {
+        return ll::makeStringError("选区开启失败，未知错误"_trl(player.getLocaleCode()));
+    }
+    return {};
 }
 
 ll::Expected<> LandManagementService::requestCreateSubLand(Player& player) {
@@ -171,12 +178,18 @@ ll::Expected<> LandManagementService::requestCreateSubLand(Player& player, std::
 
     ll::event::EventBus::getInstance().publish(event::PlayerRequestCreateLandEvent{player, LandType::Sub});
 
-    auto selector = std::make_unique<SubLandCreateSelector>(player, land);
-    return impl->mSelectionService.beginSelection(player, std::move(selector));
+    auto selector = std::make_shared<SubLandCreateSelector>(player, land);
+    if (impl->mSelectorManager.isSelecting(player)) {
+        return ll::makeStringError("选区开启失败，当前存在未完成的选区任务"_trl(player.getLocaleCode()));
+    }
+    if (!impl->mSelectorManager.startSelection(player, std::move(selector))) {
+        return ll::makeStringError("选区开启失败，未知错误"_trl(player.getLocaleCode()));
+    }
+    return {};
 }
 
 ll::Expected<std::shared_ptr<Land>>
-LandManagementService::buyLand(Player& player, OrdinaryLandCreateSelector* selector, int64_t money) {
+LandManagementService::buyLand(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector, int64_t money) {
     assert(selector);
     auto event = event::PlayerBuyLandBeforeEvent{player, money, LandType::Ordinary};
     ll::event::EventBus::getInstance().publish(event);
@@ -188,13 +201,13 @@ LandManagementService::buyLand(Player& player, OrdinaryLandCreateSelector* selec
     if (!exp) {
         return exp;
     }
-    impl->mSelectionService.endSelection(player);
+    selector->invalidate();
     ll::event::EventBus::getInstance().publish(event::PlayerBuyLandAfterEvent{player, exp.value(), money});
     return exp.value();
 }
 
 ll::Expected<std::shared_ptr<Land>>
-LandManagementService::buyLand(Player& player, SubLandCreateSelector* selector, int64_t money) {
+LandManagementService::buyLand(Player& player, std::shared_ptr<SubLandCreateSelector> selector, int64_t money) {
     assert(selector != nullptr);
     auto event = event::PlayerBuyLandBeforeEvent{player, money, LandType::Sub};
     ll::event::EventBus::getInstance().publish(event);
@@ -205,15 +218,15 @@ LandManagementService::buyLand(Player& player, SubLandCreateSelector* selector, 
     if (!exp) {
         return exp;
     }
-    impl->mSelectionService.endSelection(player);
+    selector->invalidate();
     ll::event::EventBus::getInstance().publish(event::PlayerBuyLandAfterEvent{player, exp.value(), money});
     return exp.value();
 }
 
 ll::Expected<> LandManagementService::handleChangeRange(
-    Player&                     player,
-    LandResizeSelector*         selector,
-    LandResizeSettlement const& settlement
+    Player&                             player,
+    std::shared_ptr<LandResizeSelector> selector,
+    LandResizeSettlement const&         settlement
 ) {
     auto land = selector->tryGetLand();
     if (!land) {
@@ -239,7 +252,7 @@ ll::Expected<> LandManagementService::handleChangeRange(
     if (!expected) return expected;
 
     land->setLastOriginalPurchasePrice(settlement.newTotalPrice);
-    impl->mSelectionService.endSelection(player);
+    selector->invalidate();
 
     ll::event::EventBus::getInstance().publish(
         event::PlayerApplyLandRangeChangeAfterEvent{player, land, *range, settlement}
@@ -344,10 +357,12 @@ ll::Expected<> LandManagementService::requestChangeRange(Player& player, std::sh
         return ll::makeStringError("操作失败，请求被取消"_trl(player.getLocaleCode()));
     }
 
-    auto selector = std::make_unique<LandResizeSelector>(player, land);
-    auto expected = impl->mSelectionService.beginSelection(player, std::move(selector));
-    if (!expected) {
-        return expected;
+    auto selector = std::make_shared<LandResizeSelector>(player, land);
+    if (impl->mSelectorManager.isSelecting(player)) {
+        return ll::makeStringError("选区开启失败，当前存在未完成的选区任务"_trl(player.getLocaleCode()));
+    }
+    if (!impl->mSelectorManager.startSelection(player, std::move(selector))) {
+        return ll::makeStringError("选区开启失败，未知错误"_trl(player.getLocaleCode()));
     }
 
     ll::event::EventBus::getInstance().publish(event::PlayerRequestChangeLandRangeAfterEvent{player, land});
@@ -403,9 +418,9 @@ LandManagementService::_applyRangeChange(Player& player, std::shared_ptr<Land> c
 }
 
 ll::Expected<std::shared_ptr<Land>> LandManagementService::_payMoneyAndCreateOrdinaryLand(
-    Player&                     player,
-    OrdinaryLandCreateSelector* selector,
-    int64_t                     money
+    Player&                                     player,
+    std::shared_ptr<OrdinaryLandCreateSelector> selector,
+    int64_t                                     money
 ) {
     assert(selector != nullptr);
     auto& economy = EconomySystem::getInstance();
@@ -431,8 +446,11 @@ ll::Expected<> LandManagementService::_addOrdinaryLand(Player& player, std::shar
     return impl->mRegistry.addOrdinaryLand(ptr);
 }
 
-ll::Expected<std::shared_ptr<Land>>
-LandManagementService::_payMoneyAndCreateSubLand(Player& player, SubLandCreateSelector* selector, int64_t money) {
+ll::Expected<std::shared_ptr<Land>> LandManagementService::_payMoneyAndCreateSubLand(
+    Player&                                player,
+    std::shared_ptr<SubLandCreateSelector> selector,
+    int64_t                                money
+) {
     assert(selector != nullptr);
     auto parent = selector->tryGetParentLand();
     if (!parent) {

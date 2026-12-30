@@ -14,7 +14,6 @@ class LandRegistry;
 class OrdinaryLandCreateSelector;
 
 namespace service {
-class SelectionService;
 class LandPriceService;
 
 
@@ -25,7 +24,7 @@ class LeasingService {
     ll::Expected<> ensureLandLeased(std::shared_ptr<Land> const& land) const;
 
 public:
-    LeasingService(LandRegistry& registry, LandPriceService& priceService, SelectionService& selectionService);
+    LeasingService(LandRegistry& registry, LandPriceService& priceService);
     ~LeasingService();
 
     LD_DISABLE_COPY_AND_MOVE(LeasingService);
@@ -101,7 +100,7 @@ public:
      * @param days 租赁天数
      */
     LDNDAPI ll::Expected<std::shared_ptr<Land>>
-            leaseLand(Player& player, OrdinaryLandCreateSelector* selector, int days);
+            leaseLand(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector, int days);
 
     /**
      * @brief 续租领地

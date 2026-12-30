@@ -10,7 +10,6 @@ namespace service {
 
 class LandManagementService;
 class LandPriceService;
-class SelectionService;
 class LeasingService;
 
 class ServiceLocator {
@@ -26,8 +25,6 @@ public:
     LDNDAPI LandManagementService& getLandManagementService() const;
 
     LDNDAPI LandPriceService& getLandPriceService() const;
-
-    LDNDAPI SelectionService& getSelectionService() const;
 
     LDNDAPI LeasingService& getLeasingService() const;
 };

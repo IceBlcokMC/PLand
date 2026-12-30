@@ -77,9 +77,9 @@ void NewLandGUI::sendConfirmPrecinctsYRange(Player& player, std::string const& e
 
     fm.appendLabel("确认选区的Y轴范围\n您可以在此调节Y轴范围，如果不需要修改，请直接点击提交"_trl(localeCode));
 
-    SubLandCreateSelector* subSelector = nullptr;
-    std::shared_ptr<Land>  parentLand  = nullptr;
-    if (subSelector = selector->as<SubLandCreateSelector>(); subSelector) {
+    auto                  subSelector = std::dynamic_pointer_cast<SubLandCreateSelector>(selector);
+    std::shared_ptr<Land> parentLand  = nullptr;
+    if (subSelector) {
         if (parentLand = subSelector->tryGetParentLand(); parentLand) {
             auto& aabb = parentLand->getAABB();
             fm.appendLabel(
@@ -92,8 +92,8 @@ void NewLandGUI::sendConfirmPrecinctsYRange(Player& player, std::string const& e
         }
     }
 
-    ABSelector* abSelector{nullptr};
-    if (abSelector = selector->as<ABSelector>(); !abSelector) {
+    auto abSelector = std::dynamic_pointer_cast<ABSelector>(selector);
+    if (!abSelector) {
         // TODO: handle thirdparty ISelector
         return;
     }

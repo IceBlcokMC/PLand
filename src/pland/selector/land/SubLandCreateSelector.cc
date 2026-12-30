@@ -59,7 +59,7 @@ std::shared_ptr<Land> SubLandCreateSelector::newSubLand() const {
     return land;
 }
 
-bool SubLandCreateSelector::isValid() const { return tryGetParentLand() != nullptr; }
+bool SubLandCreateSelector::isValid() const { return SelectorBase::isValid() && tryGetParentLand() != nullptr; }
 
 
 } // namespace land

@@ -1,6 +1,7 @@
 #pragma once
 #include "pland/Global.h"
-#include "pland/selector/land/OrdinaryLandCreateSelector.h"
+
+#include <memory>
 
 class Player;
 
@@ -22,35 +23,35 @@ public:
     /**
      * 进行路由跳转
      */
-    LDAPI static void _chooseHoldType(Player& player, OrdinaryLandCreateSelector* selector);
+    LDAPI static void _chooseHoldType(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector);
 
     /**
      * @brief 购买普通领地
      */
-    static void _impl(Player& player, OrdinaryLandCreateSelector* selector);
+    static void _impl(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector);
 
     /**
      * @brief 选择租赁天数
      */
-    static void _chooseLeaseDays(Player& player, OrdinaryLandCreateSelector* selector);
+    static void _chooseLeaseDays(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector);
 
     static void _confirmLeaseDays(
-        Player&                     player,
-        OrdinaryLandCreateSelector* selector,
-        int                         days,
-        int64_t                     totalPrice,
-        std::string                 baseContent
+        Player&                                     player,
+        std::shared_ptr<OrdinaryLandCreateSelector> selector,
+        int                                         days,
+        int64_t                                     totalPrice,
+        std::string                                 baseContent
     );
 
     /**
      * @brief 购买新的领地范围
      */
-    static void _impl(Player& player, LandResizeSelector* selector);
+    static void _impl(Player& player, std::shared_ptr<LandResizeSelector> selector);
 
     /**
      * @brief 购买子领地
      */
-    static void _impl(Player& player, SubLandCreateSelector* selector);
+    static void _impl(Player& player, std::shared_ptr<SubLandCreateSelector> selector);
 };
 
 } // namespace gui

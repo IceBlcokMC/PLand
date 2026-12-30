@@ -64,11 +64,6 @@ public:
 
 
     template <std::derived_from<ISelector> T>
-    [[nodiscard]] inline T* as() {
-        return dynamic_cast<T*>(this);
-    }
-
-    template <std::derived_from<ISelector> T>
     [[nodiscard]] inline bool isA() const {
         return dynamic_cast<T const*>(this) != nullptr;
     }

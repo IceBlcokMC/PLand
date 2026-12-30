@@ -84,6 +84,7 @@ struct SelectorManager::Impl {
         if (selector->id_ != kInvalidSelectorId) {
             return kInvalidSelectorId; // already has an id
         }
+        remove(player.getUuid()); // 清理该玩家尚未被 tick 回收的旧选区
         auto id = nextId++;
         selectors_.emplace(id, selector);
         mapping_.emplace(id, player.getUuid());
@@ -215,7 +216,10 @@ SelectorId SelectorManager::startSelectionImpl(Player& player, std::shared_ptr<S
 
 
 bool SelectorManager::hasSelector(SelectorId id) const { return impl->selectors_.contains(id); }
-bool SelectorManager::isSelecting(mce::UUID const& uuid) const { return hasSelector(impl->getSelectorId(uuid)); }
+bool SelectorManager::isSelecting(mce::UUID const& uuid) const {
+    auto selector = getSelector(uuid);
+    return selector && selector->isValid();
+}
 bool SelectorManager::isSelecting(Player& player) const { return isSelecting(player.getUuid()); }
 
 

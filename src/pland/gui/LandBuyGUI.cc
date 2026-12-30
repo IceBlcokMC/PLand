@@ -46,7 +46,7 @@ void LandBuyGUI::sendTo(Player& player) {
     auto abstractSelect = manager->getSelector(player);
     assert(abstractSelect != nullptr);
 
-    auto selector = abstractSelect->as<ABSelector>();
+    auto selector = std::dynamic_pointer_cast<ABSelector>(abstractSelect);
     if (!selector) {
         // TODO: handle thirdparty ISelector
         return;
@@ -57,15 +57,15 @@ void LandBuyGUI::sendTo(Player& player) {
         return;
     }
 
-    if (auto def = selector->as<OrdinaryLandCreateSelector>()) {
+    if (auto def = std::dynamic_pointer_cast<OrdinaryLandCreateSelector>(selector)) {
         _chooseHoldType(player, def);
-    } else if (auto re = selector->as<LandResizeSelector>()) {
+    } else if (auto re = std::dynamic_pointer_cast<LandResizeSelector>(selector)) {
         _impl(player, re);
-    } else if (auto sub = selector->as<SubLandCreateSelector>()) {
+    } else if (auto sub = std::dynamic_pointer_cast<SubLandCreateSelector>(selector)) {
         _impl(player, sub);
     }
 }
-void LandBuyGUI::_chooseHoldType(Player& player, OrdinaryLandCreateSelector* def) {
+void LandBuyGUI::_chooseHoldType(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> def) {
     if (ConfigProvider::isLeasingModelEnabled() && ConfigProvider::isLeasingDimensionAllowed(def->getDimensionId())) {
         auto fm = ll::form::ModalForm{};
 
@@ -86,7 +86,7 @@ void LandBuyGUI::_chooseHoldType(Player& player, OrdinaryLandCreateSelector* def
     _impl(player, def);
 }
 
-void LandBuyGUI::_impl(Player& player, OrdinaryLandCreateSelector* selector) {
+void LandBuyGUI::_impl(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector) {
     auto localeCode = player.getLocaleCode();
 
     bool const is3D  = selector->is3D();
@@ -151,7 +151,7 @@ void LandBuyGUI::_impl(Player& player, OrdinaryLandCreateSelector* selector) {
     fm.sendTo(player);
 }
 
-void LandBuyGUI::_chooseLeaseDays(Player& player, OrdinaryLandCreateSelector* selector) {
+void LandBuyGUI::_chooseLeaseDays(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector) {
     auto localeCode = player.getLocaleCode();
 
     bool const is3D  = selector->is3D();
@@ -215,11 +215,11 @@ void LandBuyGUI::_chooseLeaseDays(Player& player, OrdinaryLandCreateSelector* se
     );
 }
 void LandBuyGUI::_confirmLeaseDays(
-    Player&                     player,
-    OrdinaryLandCreateSelector* selector,
-    int                         days,
-    int64_t                     totalPrice,
-    std::string                 baseContent
+    Player&                                     player,
+    std::shared_ptr<OrdinaryLandCreateSelector> selector,
+    int                                         days,
+    int64_t                                     totalPrice,
+    std::string                                 baseContent
 ) {
     auto localeCode = player.getLocaleCode();
 
@@ -251,7 +251,7 @@ void LandBuyGUI::_confirmLeaseDays(
     confirm.sendTo(player);
 }
 
-void LandBuyGUI::_impl(Player& player, LandResizeSelector* selector) {
+void LandBuyGUI::_impl(Player& player, std::shared_ptr<LandResizeSelector> selector) {
     auto localeCode = player.getLocaleCode();
 
     auto aabb = selector->newLandAABB();
@@ -339,7 +339,7 @@ void LandBuyGUI::_impl(Player& player, LandResizeSelector* selector) {
     fm.sendTo(player);
 }
 
-void LandBuyGUI::_impl(Player& player, SubLandCreateSelector* selector) {
+void LandBuyGUI::_impl(Player& player, std::shared_ptr<SubLandCreateSelector> selector) {
     auto localeCode = player.getLocaleCode();
 
     auto subLandRange = selector->newLandAABB();

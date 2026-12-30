@@ -4,7 +4,6 @@
 #include "LandPriceService.h"
 #include "LeasingService.h"
 #include "pland/PLand.h"
-#include "pland/service/SelectionService.h"
 
 #include <memory>
 
@@ -13,22 +12,21 @@ namespace service {
 
 struct ServiceLocator::Impl {
     std::unique_ptr<LandPriceService>      mLandPriceService{nullptr};
-    std::unique_ptr<SelectionService>      mSelectionService{nullptr};
     std::unique_ptr<LandManagementService> mLandManagementService{nullptr};
     std::unique_ptr<LeasingService>        mLeasingService{nullptr};
 
     void init(PLand& entry) {
-        mLandPriceService = std::make_unique<LandPriceService>(entry.getLandRegistry());
-        mSelectionService = std::make_unique<SelectionService>(*entry.getSelectorManager());
-        mLandManagementService =
-            std::make_unique<LandManagementService>(entry.getLandRegistry(), *mSelectionService, *mLandPriceService);
-        mLeasingService =
-            std::make_unique<LeasingService>(entry.getLandRegistry(), *mLandPriceService, *mSelectionService);
+        mLandPriceService      = std::make_unique<LandPriceService>(entry.getLandRegistry());
+        mLandManagementService = std::make_unique<LandManagementService>(
+            entry.getLandRegistry(),
+            *entry.getSelectorManager(),
+            *mLandPriceService
+        );
+        mLeasingService = std::make_unique<LeasingService>(entry.getLandRegistry(), *mLandPriceService);
     }
     void destroy() {
         mLeasingService.reset();
         mLandManagementService.reset();
-        mSelectionService.reset();
         mLandPriceService.reset();
     }
 };
@@ -38,7 +36,6 @@ ServiceLocator::~ServiceLocator() { impl->destroy(); }
 
 LandManagementService& ServiceLocator::getLandManagementService() const { return *impl->mLandManagementService; }
 LandPriceService&      ServiceLocator::getLandPriceService() const { return *impl->mLandPriceService; }
-SelectionService&      ServiceLocator::getSelectionService() const { return *impl->mSelectionService; }
 LeasingService&        ServiceLocator::getLeasingService() const { return *impl->mLeasingService; }
 
 } // namespace service

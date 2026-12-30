@@ -150,4 +150,3 @@ v0.18 起，领地的高层操作由 Service 提供，全部通过 `PLand::getIn
 | `LandHierarchy`         | 子领地层级管理                       |
 | `LandPriceService`      | 价格计算                             |
 | `LeasingService`        | 租赁管理                             |
-| `SelectionService`      | 选区任务管理                         |

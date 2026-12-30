@@ -1,7 +1,6 @@
 #include "pland/service/LeasingService.h"
 
 #include "LandPriceService.h"
-#include "SelectionService.h"
 
 #include "ll/api/coro/ConditionVariable.h"
 #include "ll/api/coro/CoroTask.h"
@@ -42,7 +41,6 @@ static_assert(sizeof(time_t) >= 8, "time_t must be 64-bit");
 struct LeasingService::Impl {
     LandRegistry&     mRegistry;
     LandPriceService& mLandPriceService;
-    SelectionService& mSelectionService;
 
     TimerScheduler<LandID> mScheduler;
 
@@ -52,10 +50,9 @@ struct LeasingService::Impl {
     std::shared_ptr<std::atomic<bool>>           mQuit{nullptr};
     std::shared_ptr<ll::coro::ConditionVariable> mSleep{nullptr};
 
-    explicit Impl(LandRegistry& registry, LandPriceService& priceService, SelectionService& selectionService)
+    explicit Impl(LandRegistry& registry, LandPriceService& priceService)
     : mRegistry(registry),
-      mLandPriceService(priceService),
-      mSelectionService(selectionService) {}
+      mLandPriceService(priceService) {}
 
 
     ll::Expected<> enqueue(std::shared_ptr<Land> const& land) {
@@ -78,12 +75,8 @@ struct LeasingService::Impl {
     }
 };
 
-LeasingService::LeasingService(
-    LandRegistry&     registry,
-    LandPriceService& priceService,
-    SelectionService& selectionService
-)
-: impl(std::make_unique<Impl>(registry, priceService, selectionService)) {
+LeasingService::LeasingService(LandRegistry& registry, LandPriceService& priceService)
+: impl(std::make_unique<Impl>(registry, priceService)) {
     auto const& conf = ConfigProvider::getLeasingConfig();
     if (!conf.enabled) {
         return; // 租赁系统未启用，资源无需初始化
@@ -451,7 +444,7 @@ ll::Expected<> LeasingService::toLeased(std::shared_ptr<Land> const& land, int d
 }
 
 ll::Expected<std::shared_ptr<Land>>
-LeasingService::leaseLand(Player& player, OrdinaryLandCreateSelector* selector, int days) {
+LeasingService::leaseLand(Player& player, std::shared_ptr<OrdinaryLandCreateSelector> selector, int days) {
     auto locale = player.getLocaleCode();
     if (!selector) {
         return ll::makeStringError("无效选区"_trl(locale));
@@ -496,7 +489,7 @@ LeasingService::leaseLand(Player& player, OrdinaryLandCreateSelector* selector, 
         return ll::makeStringError(res.error().message());
     }
 
-    impl->mSelectionService.endSelection(player);
+    selector->invalidate();
 
     ll::event::EventBus::getInstance().publish(event::PlayerLeaseLandEvent{player, land, totalCost, days});
 

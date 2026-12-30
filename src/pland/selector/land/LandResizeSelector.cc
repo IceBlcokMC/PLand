@@ -38,6 +38,6 @@ LandResizeSelector::~LandResizeSelector() {
 
 std::shared_ptr<Land> LandResizeSelector::tryGetLand() const { return impl->mLand.lock(); }
 
-bool LandResizeSelector::isValid() const { return impl->mLand.lock() != nullptr; }
+bool LandResizeSelector::isValid() const { return SelectorBase::isValid() && impl->mLand.lock() != nullptr; }
 
 } // namespace land
