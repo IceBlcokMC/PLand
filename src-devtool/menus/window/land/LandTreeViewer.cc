@@ -24,6 +24,57 @@ static ImU32 const C_ORD    = IM_COL32(100, 200, 100, 255); // Green
 static ImU32 const C_PARENT = IM_COL32(200, 100, 100, 255); // Red
 static ImU32 const C_MIX    = IM_COL32(200, 200, 100, 255); // Yellow
 static ImU32 const C_SUB    = IM_COL32(100, 150, 250, 255); // Blue
+static ImU32 const C_TEXT   = IM_COL32(0, 0, 0, 255);       // Black
+
+
+namespace {
+
+/// 按像素宽度截断文本，超出部分用省略号替代
+std::string ellipsizeText(std::string const& text, float fontSize, float maxWidth) {
+    ImFont* font = ImGui::GetFont();
+    if (!font || maxWidth <= 0.0f) {
+        return {};
+    }
+    if (font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, text.c_str()).x <= maxWidth) {
+        return text;
+    }
+
+    constexpr std::string_view kEllipsis = "...";
+    float                      ellipsisWidth =
+        font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, kEllipsis.data(), kEllipsis.data() + kEllipsis.size()).x;
+    float budget = maxWidth - ellipsisWidth;
+    if (budget <= 0.0f) {
+        return std::string{kEllipsis};
+    }
+
+    std::string result;
+    result.reserve(text.size());
+    for (size_t i = 0; i < text.size();) {
+        unsigned char lead = static_cast<unsigned char>(text[i]);
+        size_t        len  = 1;
+        if ((lead & 0xE0) == 0xC0) {
+            len = 2;
+        } else if ((lead & 0xF0) == 0xE0) {
+            len = 3;
+        } else if ((lead & 0xF8) == 0xF0) {
+            len = 4;
+        }
+        if (i + len > text.size()) {
+            len = text.size() - i;
+        }
+
+        result.append(text, i, len);
+        if (font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, result.c_str()).x > budget) {
+            result.resize(i);
+            break;
+        }
+        i += len;
+    }
+    result += kEllipsis;
+    return result;
+}
+
+} // namespace
 
 
 LandTreeViewer::LandTreeViewer(std::string title, land::LandID rootId) : IWindow(std::move(title)), mRootId(rootId) {}
@@ -225,24 +276,33 @@ void LandTreeViewer::_drawNode(ImDrawList* dl, NodeLayout* node, ImVec2 const& o
 
     // 文本 (如果缩放太小就不显示)
     if (scale > 0.3f) {
-        auto        land  = node->land;
+        auto         land     = node->land;
+        ImFont*      font     = ImGui::GetFont();
+        float const  padding  = 5.0f * scale;
+        float const  maxTextW = std::max(0.0f, w - padding * 2.0f);
+        ImVec4 const textClip = ImVec4(p_min.x + padding, p_min.y + padding, p_max.x - padding, p_max.y - padding);
+        auto         drawLine = [&](std::string const& text, float fontSize, ImVec2& pos) {
+            std::string clipped = ellipsizeText(text, fontSize, maxTextW);
+            dl->AddText(font, fontSize, pos, C_TEXT, clipped.c_str(), nullptr, 0.0f, &textClip);
+        };
+
         std::string line1 = fmt::format("[{}] {}", land->getId(), land->getName());
         std::string line2 = fmt::format("Lvl: {}", land->getNestedLevel());
         std::string line3 = fmt::format("Dim: {}", land->getDimensionId());
 
-        ImVec2 txtPos = ImVec2(x + 5 * scale, y + 5 * scale);
-        dl->AddText(NULL, 14.0f * scale, txtPos, IM_COL32_WHITE, line1.c_str());
+        ImVec2 txtPos = ImVec2(x + padding, y + padding);
+        drawLine(line1, 14.0f * scale, txtPos);
 
         txtPos.y += 16.0f * scale;
-        dl->AddText(NULL, 12.0f * scale, txtPos, IM_COL32(220, 220, 220, 255), line2.c_str());
+        drawLine(line2, 12.0f * scale, txtPos);
 
         txtPos.y += 14.0f * scale;
-        dl->AddText(NULL, 12.0f * scale, txtPos, IM_COL32(200, 200, 200, 255), line3.c_str());
+        drawLine(line3, 12.0f * scale, txtPos);
 
         if (land->hasRootLandID()) {
             txtPos.y          += 14.0f * scale;
             std::string line4  = fmt::format("Root: {}", land->getRootLandID());
-            dl->AddText(NULL, 12.0f * scale, txtPos, IM_COL32(170, 170, 170, 255), line4.c_str());
+            drawLine(line4, 12.0f * scale, txtPos);
         }
     }
 
