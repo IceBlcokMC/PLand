@@ -15,12 +15,12 @@
 #include "drawer/DrawHandleManager.h"
 #include "events/domain/ConfigReloadEvent.h"
 #include "internal/interceptor/InterceptorConfig.h"
-#include "pland/internal/land/LandScheduler.h"
-#include "pland/internal/land/SafeTeleport.h"
 #include "pland/economy/EconomySystem.h"
 #include "pland/internal/adapter/telemetry/Telemetry.h"
 #include "pland/internal/command/Command.h"
 #include "pland/internal/interceptor/EventInterceptor.h"
+#include "pland/internal/land/LandScheduler.h"
+#include "pland/internal/land/SafeTeleport.h"
 #include "pland/land/Config.h"
 #include "pland/land/repo/LandRegistry.h"
 #include "pland/selector/SelectorManager.h"
@@ -188,6 +188,14 @@ bool PLand::load() {
 }
 
 bool PLand::enable() {
+    // disable 会拆除 load 阶段建立的核心资源 (线程池/领地注册表/脚本引擎)
+    // reactivate 后再次 enable 时按完整 load 流程重建, 避免只重建部分资源造成状态割裂
+    if (!mImpl->mLandRegistry) {
+        if (!load()) {
+            return false;
+        }
+    }
+
     internal::LandCommand::setupAll();
     mImpl->mLandScheduler     = std::make_unique<internal::LandScheduler>();
     mImpl->mEventListener     = std::make_unique<internal::interceptor::EventInterceptor>();
