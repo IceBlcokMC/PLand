@@ -119,10 +119,6 @@ public: // 领地查询API
      */
     LDNDAPI std::vector<std::pair<mce::UUID, size_t>> getOwnerLandCounts() const;
 
-    [[deprecated("Use `getEffectiveRole` instead")]]
-    LDNDAPI
-        LandPermType getPermType(mce::UUID const& uuid, LandID id = INVALID_LAND_ID, bool includeOperator = true) const;
-
     LDNDAPI LandRole
     getEffectiveRole(mce::UUID const& uuid, LandID id = INVALID_LAND_ID, bool includeOperator = true) const;
 

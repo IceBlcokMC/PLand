@@ -16,7 +16,4 @@ enum class LandRole : uint8_t {
     Guest [[deprecated("Use `LandRole::Actor` instead")]]    = 3, // 旧版访客，映射到 Actor
 };
 
-using LandPermRole [[deprecated("Use LandRole instead")]] = LandRole;
-using LandPermType [[deprecated("Use LandRole instead")]] = LandRole;
-
 } // namespace land

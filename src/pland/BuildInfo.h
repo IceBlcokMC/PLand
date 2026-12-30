@@ -20,18 +20,6 @@ struct BuildInfo {
     static constexpr int kVersionMajor = PLAND_VERSION_MAJOR;
     static constexpr int kVersionMinor = PLAND_VERSION_MINOR;
     static constexpr int kVersionPatch = PLAND_VERSION_PATCH;
-
-    // commit hash (e.g. "a1b2c3d4")
-    [[deprecated("Use kBuildCommit instead")]] static constexpr std::string_view Commit = kBuildCommit;
-
-    // build branch (e.g. "main")
-    [[deprecated("Use kBuildBranch instead")]] static constexpr std::string_view Branch = kBuildBranch;
-
-    // build tag (e.g. "v1.2.3")
-    // v0.1.0-alpha.1-14-g61162a0 -> v0.1.0-alpha.1 is the tag
-    // 14 is the tag distance
-    // g61162a0 is the tag commit hash
-    [[deprecated("Use kBuildTag instead")]] static constexpr std::string_view Tag = kBuildTag;
 };
 
 

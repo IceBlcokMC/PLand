@@ -6,8 +6,6 @@ namespace land {
 
 enum class EconomyBackend { LegacyMoney, ScoreBoard };
 
-using EconomyKit [[deprecated("Use EconomyBackend instead")]] = EconomyBackend;
-
 struct EconomyConfig {
     bool           enabled        = false;
     EconomyBackend backend        = EconomyBackend::LegacyMoney;

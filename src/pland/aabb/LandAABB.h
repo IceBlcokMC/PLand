@@ -22,8 +22,6 @@ public:
         return aabb;
     }
 
-    [[deprecated("Use `canonicalize` instead")]] LDAPI void fix(); // fix min/max
-
     /**
      * Ensures the AABB is in canonical form (min <= max per axis).
      * Does not alter the actual bounding volume.

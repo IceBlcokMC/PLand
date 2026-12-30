@@ -860,9 +860,6 @@ void LandRegistry::forEachOwnerLand(
 }
 
 
-LandPermType LandRegistry::getPermType(mce::UUID const& uuid, LandID id, bool includeOperator) const {
-    return getEffectiveRole(uuid, id, includeOperator);
-}
 LandRole LandRegistry::getEffectiveRole(mce::UUID const& uuid, LandID id, bool includeOperator) const {
     std::shared_lock lock(impl->mDataMutex);
 

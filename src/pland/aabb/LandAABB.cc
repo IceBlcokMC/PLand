@@ -29,7 +29,6 @@ llong LandAABB::getVolume() const {
 }
 
 
-void LandAABB::fix() { canonicalize(); }
 void LandAABB::canonicalize() {
     if (min.x > max.x) std::swap(min.x, max.x);
     if (min.y > max.y) std::swap(min.y, max.y);

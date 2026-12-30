@@ -244,8 +244,6 @@ void    Land::setLastOriginalPurchasePrice(int64_t price) {
     impl->mContext.lastOriginalPurchasePrice = price;
     markDirty();
 }
-int  Land::getOriginalBuyPrice() const { return static_cast<int>(getLastOriginalPurchasePrice()); }
-void Land::setOriginalBuyPrice(int price) { setLastOriginalPurchasePrice(price); }
 
 LandHoldType Land::getHoldType() const { return impl->mContext.holdType; }
 LeaseState   Land::getLeaseState() const { return impl->mContext.leasingInfo.state; }
@@ -345,8 +343,7 @@ bool Land::isCollision(BlockPos const& pos, int radius) const {
 bool Land::isCollision(LandAABB const& aabb) const { return LandAABB::isCollision(impl->mContext.bounds, aabb); }
 
 
-LandPermType Land::getPermType(mce::UUID const& uuid) const { return getEffectiveRole(uuid); }
-LandRole     Land::getEffectiveRole(mce::UUID const& uuid) const {
+LandRole Land::getEffectiveRole(mce::UUID const& uuid) const {
     if (isOwnerless() || isLeaseFrozen()) {
         return LandRole::Actor;
     }

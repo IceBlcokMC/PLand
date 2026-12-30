@@ -139,12 +139,6 @@ public:
 
     LDAPI void setLastOriginalPurchasePrice(int64_t price);
 
-    [[deprecated("Use getLastOriginalPurchasePrice()")]]
-    LDNDAPI int getOriginalBuyPrice() const;
-
-    [[deprecated("Use setLastOriginalPurchasePrice()")]]
-    LDAPI void setOriginalBuyPrice(int price);
-
     /**
      * 获取领地持有类型
      */
@@ -322,11 +316,6 @@ public:
      * @brief 获取嵌套层级(相对于父领地)
      */
     LDNDAPI int getNestedLevel() const;
-
-    /**
-     * @brief 获取一个玩家在当前领地所拥有的权限类别
-     */
-    [[deprecated("Use `getEffectiveRole` instead")]] LDNDAPI LandPermType getPermType(mce::UUID const& uuid) const;
 
     /**
      * @brief 获取玩家在当前领地的有效角色
