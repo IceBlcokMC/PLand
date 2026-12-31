@@ -1,5 +1,5 @@
 #include "pland/land/Config.h"
-#include "pland/internal/land/ConfigMigrator.h"
+#include "pland/internal/migrator/ConfigMigrator.h"
 #include "pland/utils/JsonUtil.h"
 
 #include "ll/api/Config.h"

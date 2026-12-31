@@ -1,7 +1,8 @@
 #include "LegacyLandDatabaseUpgrader.h"
 
+#include "pland/internal/migrator/LandMigrator.h"
+
 #include "LandDatabase.h"
-#include "LandMigrator.h"
 #include "LegacyLandDatabaseReader.h"
 
 #include "pland/utils/JsonUtil.h"

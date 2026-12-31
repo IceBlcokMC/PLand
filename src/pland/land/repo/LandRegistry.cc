@@ -4,7 +4,7 @@
 #include "pland/internal/repo/LandDatabase.h"
 #include "pland/internal/repo/LandDimensionChunkMap.h"
 #include "pland/internal/repo/LandFlushQueue.h"
-#include "pland/internal/repo/LandMigrator.h"
+#include "pland/internal/migrator/LandMigrator.h"
 #include "pland/internal/repo/LegacyLandDatabaseReader.h"
 #include "pland/internal/repo/LegacyLandDatabaseUpgrader.h"
 
