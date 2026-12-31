@@ -10,7 +10,7 @@
 
 #include "pland/Global.h"
 #include "pland/PLand.h"
-#include "pland/aabb/LandAABB.h"
+#include "pland/math/LandAABB.h"
 #include "pland/enums/LandRole.h"
 #include "pland/land/Land.h"
 #include "pland/land/LandHierarchy.h"

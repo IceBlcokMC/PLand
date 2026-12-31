@@ -2,7 +2,7 @@
 #include "mc/world/actor/player/Player.h"
 #include "pland/Global.h"
 #include "pland/PLand.h"
-#include "pland/aabb/LandAABB.h"
+#include "pland/math/LandAABB.h"
 #include "pland/land/Land.h"
 
 #include "ll/api/chrono/GameChrono.h"

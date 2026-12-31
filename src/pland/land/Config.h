@@ -1,6 +1,6 @@
 #pragma once
 #include "pland/Global.h"
-#include "pland/aabb/LandAABB.h"
+#include "pland/math/LandAABB.h"
 #include "pland/drawer/DrawerType.h"
 #include "pland/economy/EconomyConfig.h"
 #include "pland/enums/LeaseRecycleMode.h"

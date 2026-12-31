@@ -104,7 +104,7 @@ void manageLand(Player& player, std::shared_ptr<land::Land> const& land, mce::UU
 
 ```cpp
 #include "pland/PLand.h"
-#include "pland/aabb/LandAABB.h"
+#include "pland/math/LandAABB.h"
 #include "pland/service/ServiceLocator.h"
 #include "pland/service/LandPriceService.h"
 

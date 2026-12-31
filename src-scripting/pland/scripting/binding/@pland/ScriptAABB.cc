@@ -1,7 +1,7 @@
 #include "pland/scripting/binding/Modules.h"
 #include "pland/scripting/pch.h"
 
-#include "pland/aabb/LandAABB.h"
+#include "pland/math/LandAABB.h"
 
 namespace land::scripting {
 

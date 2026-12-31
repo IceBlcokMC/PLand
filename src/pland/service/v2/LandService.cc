@@ -2,7 +2,7 @@
 #include "IService.h"
 
 #include "pland/PLand.h"
-#include "pland/aabb/LandPos.h"
+#include "pland/math/LandPos.h"
 #include "pland/economy/EconomySystem.h"
 #include "pland/enums/LandRemovalPolicy.h"
 #include "pland/events/domain/LandResizedEvent.h"

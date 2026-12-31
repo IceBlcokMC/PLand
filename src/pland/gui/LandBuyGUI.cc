@@ -8,7 +8,7 @@
 #include "mc/world/actor/player/Player.h"
 
 #include "pland/PLand.h"
-#include "pland/aabb/LandAABB.h"
+#include "pland/math/LandAABB.h"
 #include "pland/economy/EconomySystem.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"

@@ -3,7 +3,7 @@
 #include "mc/world/actor/player/Player.h"
 #include "mc/world/phys/AABB.h"
 #include "pland/Global.h"
-#include "pland/aabb/LandAABB.h"
+#include "pland/math/LandAABB.h"
 #include "pland/land/Land.h"
 #include <cassert>
 #include <cstdint>

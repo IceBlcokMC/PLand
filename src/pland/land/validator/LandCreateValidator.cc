@@ -1,6 +1,6 @@
 #include "LandCreateValidator.h"
 #include "pland/PLand.h"
-#include "pland/aabb/LandAABB.h"
+#include "pland/math/LandAABB.h"
 #include "pland/land/Config.h"
 #include "pland/land/Land.h"
 #include "pland/land/LandError.h"

@@ -130,7 +130,7 @@ PLand
 ├─ docs/                # User documentation and developer guides
 ├─ src/
 │  └─ pland/
-│     ├─ aabb/          # Spatial and collision calculations
+│     ├─ math/          # Spatial and collision calculations
 │     ├─ drawer/        # Boundary rendering and visual drawing
 │     ├─ economy/       # Dual economy plugin adapters
 │     ├─ events/        # Domain, economy, and player events

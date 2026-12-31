@@ -1,7 +1,7 @@
 #pragma once
 #include "ll/api/Expected.h"
 #include "pland/Global.h"
-#include "pland/aabb/LandAABB.h"
+#include "pland/math/LandAABB.h"
 
 #include <memory>
 

@@ -2,7 +2,7 @@
 #include "mc/world/level/BlockPos.h"
 
 #include "pland/Global.h"
-#include "pland/aabb/LandPos.h"
+#include "pland/math/LandPos.h"
 
 namespace land {
 
