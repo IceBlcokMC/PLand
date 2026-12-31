@@ -401,7 +401,7 @@ ll::Expected<> LandPolicy::validateSetTeleportPos(
     if (auto res = validateOperable(registry, player, land); !res) {
         return res;
     }
-    if (!land->getAABB().hasPos(point)) {
+    if (!land->getAABB().contains(point)) {
         return makeLandError(LandPolicyErrorCode::TeleportOutOfRange);
     }
     return {};

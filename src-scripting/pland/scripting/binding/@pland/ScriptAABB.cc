@@ -22,7 +22,7 @@ decltype(Modules::kScriptAABB) Modules::kScriptAABB = //
 
         .method("canonicalize", &LandAABB::canonicalize)
         .method("toString", &land::LandAABB::toString)
-        .method("hasPos", &LandAABB::hasPos)
+        .method("contains", &LandAABB::contains)
         .method("expanded", &LandAABB::expanded, jspp::binding::ReturnValuePolicy::kMove)
         .method("isOnInnerBoundary", &LandAABB::isOnInnerBoundary)
         .method("isOnOuterBoundary", &LandAABB::isOnOuterBoundary)

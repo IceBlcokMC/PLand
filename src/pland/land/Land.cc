@@ -135,7 +135,7 @@ LandAABB const& Land::getAABB() const { return impl->mContext.bounds; }
 
 LandPos const& Land::getTeleportPos() const { return impl->mContext.teleportPoint; }
 bool           Land::setTeleportPos(LandPos const& pos) {
-    if (getAABB().hasPos(pos.as<>())) {
+    if (getAABB().contains(pos.as<>())) {
         impl->mContext.teleportPoint = pos;
         markDirty();
         return true;

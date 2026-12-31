@@ -164,7 +164,7 @@ void LandManagerGUI::sendMainMenu(Player& player, std::shared_ptr<Land> land) {
             });
 
             // 如果玩家在领地内，则显示设置传送点按钮
-            if (land->getAABB().hasPos(player.getPosition())) {
+            if (land->getAABB().contains(player.getPosition())) {
                 fm.appendButton("设置传送点"_trl(localeCode), "textures/ui/icon_best3.png", "path", [land](Player& pl) {
                     auto& service = PLand::getInstance().getServiceLocator().getLandManagementService();
                     if (auto res = service.setLandTeleportPos(pl, land, pl.getPosition())) {

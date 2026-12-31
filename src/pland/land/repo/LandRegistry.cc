@@ -899,7 +899,7 @@ std::shared_ptr<Land> LandRegistry::getLandAt(BlockPos const& pos, LandDimid dim
         }
 
         auto const& land = iter->second;
-        if (!land->getAABB().hasPos(pos, land->is3D())) {
+        if (!land->getAABB().contains(pos, land->is3D())) {
             continue;
         }
 

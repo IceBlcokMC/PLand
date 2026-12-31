@@ -137,7 +137,7 @@ std::vector<std::pair<BlockPos, BlockPos>> LandAABB::getEdges() const {
     };
 }
 
-bool LandAABB::hasPos(const BlockPos& pos, bool includeY) const {
+bool LandAABB::contains(const BlockPos& pos, bool includeY) const {
     if (includeY) {
         return pos.x >= min.x && pos.x <= max.x && pos.y >= min.y && pos.y <= max.y && pos.z >= min.z && pos.z <= max.z;
     } else {

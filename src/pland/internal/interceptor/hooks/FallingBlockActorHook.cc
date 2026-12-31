@@ -41,7 +41,7 @@ LL_TYPE_INSTANCE_HOOK(
         land && !land->getAABB().isAboveLand(blockPos)) {
         auto const& aabb = land->getAABB();
         // 下落是否起始于同一领地
-        bool startedInside = aabb.hasPos(startPos, land->is3D()) && !aabb.isAboveLand(startPos);
+        bool startedInside = aabb.contains(startPos, land->is3D()) && !aabb.isAboveLand(startPos);
         if (!startedInside && !hasEnvironmentPermission<&EnvironmentPerms::allowBlockFall>(land)) {
             sFallingBlockStartCache.erase(uid);
             this->breakBlock();

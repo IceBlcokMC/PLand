@@ -114,7 +114,7 @@ public:
      */
     LDNDAPI std::vector<std::pair<BlockPos, BlockPos>> getEdges() const;
 
-    LDNDAPI bool hasPos(BlockPos const& pos, bool includeY = true) const;
+    LDNDAPI bool contains(BlockPos const& pos, bool includeY = true) const;
 
     /**
      * @brief 扩展 AABB 边界

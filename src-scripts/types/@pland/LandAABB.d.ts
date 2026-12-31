@@ -32,7 +32,7 @@ declare module "@pland" {
 
         toString(): string;
 
-        hasPos(pos: BlockPos, includeY: boolean): boolean;
+        contains(pos: BlockPos, includeY: boolean): boolean;
 
         /**
          * @brief 扩展 AABB 边界
