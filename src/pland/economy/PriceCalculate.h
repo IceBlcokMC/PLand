@@ -9,7 +9,7 @@ namespace land {
 /**
  * @brief 价格计算类
  */
-class PriceCalculate {
+class [[deprecated("Use MathExprEvaluator instead")]] PriceCalculate {
 public:
     PriceCalculate() = delete;
 
